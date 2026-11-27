@@ -1,10 +1,6 @@
 package nl.tijsbeek.errors;
 
-import nl.tijsbeek.exceptions.BoardNotFoundException;
-import nl.tijsbeek.exceptions.BoardViewNotFoundException;
-import nl.tijsbeek.exceptions.InvalidFilterRulesException;
-import nl.tijsbeek.exceptions.InvalidTaskReferenceException;
-import nl.tijsbeek.exceptions.TaskNotFoundException;
+import nl.tijsbeek.exceptions.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -19,6 +15,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler({
             TaskNotFoundException.class,
             BoardNotFoundException.class,
+            BoardStatusNotFoundException.class,
             BoardViewNotFoundException.class
     })
     public ProblemDetail handleNotFound(RuntimeException exception) {

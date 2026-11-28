@@ -32,6 +32,23 @@ function expectViewOrder(names) {
   });
 }
 
+function viewTab(name) {
+  return cy.contains(viewLink, name).closest('[data-cy="view-tab"]');
+}
+
+function dragView(source, target, side = 'before', finish = (tab, event) => cy.wrap(tab).trigger('drop', event)) {
+  cy.window().then(win => {
+    const event = {eventConstructor: 'DragEvent', dataTransfer: new win.DataTransfer()};
+    cy.contains(viewLink, source).should('have.attr', 'draggable', 'true').trigger('dragstart', event);
+    viewTab(target).then(tab => {
+      const {left, right, top} = tab[0].getBoundingClientRect();
+      const dropEvent = {...event, clientX: side === 'before' ? left + 2 : right - 2, clientY: top + 2};
+      cy.wrap(tab).trigger('dragover', dropEvent);
+      finish(tab, dropEvent);
+    });
+  });
+}
+
 function expectTaskOrder(titles) {
   cy.get(taskCard).should(cards => {
     expect(cards).to.have.length(titles.length);
@@ -201,15 +218,7 @@ describe('Views', {scrollBehavior: 'nearest'}, () => {
     visitBoard();
     expectViewOrder(['Default', 'Backlog', 'Archive']);
 
-      cy.window().then(win => {
-          const dragEvent = {eventConstructor: 'DragEvent', dataTransfer: new win.DataTransfer()};
-          cy.contains(viewLink, 'Archive').should('have.attr', 'draggable', 'true').trigger('dragstart', dragEvent);
-          cy.contains(viewLink, 'Default').closest('[data-cy="view-tab"]').then(tab => {
-              const {left, top} = tab[0].getBoundingClientRect();
-              const dropEvent = {...dragEvent, clientX: left + 2, clientY: top + 2};
-              cy.wrap(tab).trigger('dragover', dropEvent).trigger('drop', dropEvent);
-          });
-      });
+    dragView('Archive', 'Default');
 
       cy.wait('@reorderViews').then(({request, response}) => {
           expect(request.body).to.deep.equal({viewIds: [archiveId, defaultId, backlogId]});
@@ -221,6 +230,77 @@ describe('Views', {scrollBehavior: 'nearest'}, () => {
     cy.reload();
     expectViewOrder(['Archive', 'Default', 'Backlog']);
       openView('Backlog');
+  });
+
+  it('clears the drop indicator when a view drag is canceled and skips unchanged orders', () => {
+    createBoardView(boardId, {name: 'Backlog', position: 1});
+    cy.intercept('PUT', '**/view-order').as('reorderViews');
+    visitBoard();
+
+    dragView('Backlog', 'Default', 'before', (tab, event) => {
+      cy.wrap(tab).should('have.css', 'box-shadow').and('include', 'inset');
+      cy.wrap(tab).trigger('dragleave', {...event, relatedTarget: tab[0].querySelector(viewLink)});
+      cy.wrap(tab).should('have.css', 'box-shadow').and('include', 'inset');
+      cy.wrap(tab).trigger('dragleave', {...event, relatedTarget: null});
+      cy.wrap(tab).should('have.css', 'box-shadow', 'none');
+      cy.contains(viewLink, 'Backlog').trigger('dragend', event);
+      viewTab('Backlog').should('have.css', 'opacity', '1');
+    });
+    dragView('Backlog', 'Default', 'after');
+
+    expectViewOrder(['Default', 'Backlog']);
+    viewTab('Default').should('have.css', 'box-shadow', 'none');
+    cy.get('@reorderViews.all').should('have.length', 0);
+  });
+
+  it('reloads a stale view list after a rejected reorder and retries with the new list', () => {
+    createBoardView(boardId, {name: 'Backlog', position: 1});
+    cy.intercept('PUT', '**/view-order').as('reorderViews');
+    visitBoard();
+    expectViewOrder(['Default', 'Backlog']);
+    createBoardView(boardId, {name: 'Archive', position: 2});
+
+    dragView('Backlog', 'Default');
+    cy.wait('@reorderViews').its('response.statusCode').should('eq', 400);
+    expectViewOrder(['Default', 'Backlog', 'Archive']);
+    cy.get('[role="alert"]').should('be.visible');
+
+    dragView('Default', 'Archive', 'after');
+    cy.wait('@reorderViews').its('response.statusCode').should('eq', 200);
+    expectViewOrder(['Backlog', 'Archive', 'Default']);
+    cy.get('[role="alert"]').should('not.exist');
+  });
+
+  it('requires a refresh when it cannot confirm a saved view order', () => {
+    createBoardView(boardId, {name: 'Backlog', position: 1});
+    visitBoard();
+    expectViewOrder(['Default', 'Backlog']);
+
+    cy.intercept('PUT', '**/view-order', request => {
+      request.continue(response => {
+        expect(response.statusCode).to.equal(200);
+        response.send(500, {detail: 'The saved order could not be returned.'});
+      });
+    }).as('uncertainViewOrder');
+    cy.intercept({method: 'GET', url: `**/boards/${boardId}/views`, times: 2}, {
+      statusCode: 503,
+    }).as('failedViewListRefresh');
+
+    dragView('Backlog', 'Default');
+    cy.wait('@uncertainViewOrder').its('response.statusCode').should('eq', 500);
+    cy.wait('@failedViewListRefresh');
+    cy.contains('[role="alert"]', 'The view update outcome is uncertain.').should('be.visible');
+    cy.contains(viewLink, 'Backlog').should('have.attr', 'draggable', 'false');
+
+    cy.contains('button', 'Refresh view list').click();
+    cy.wait('@failedViewListRefresh');
+    cy.contains('[role="alert"]', 'Could not reload board views.').should('be.visible');
+    expectViewOrder(['Default', 'Backlog']);
+
+    cy.contains('button', 'Refresh view list').should('be.enabled').click();
+    expectViewOrder(['Backlog', 'Default']);
+    cy.contains('button', 'Refresh view list').should('not.exist');
+    cy.contains(viewLink, 'Backlog').should('have.attr', 'draggable', 'true');
   });
 
   it('renames a view while keeping its route', () => {

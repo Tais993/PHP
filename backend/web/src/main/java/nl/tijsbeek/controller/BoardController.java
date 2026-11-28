@@ -1,6 +1,7 @@
 package nl.tijsbeek.controller;
 
 import nl.tijsbeek.dto.request.CreateBoardRequest;
+import nl.tijsbeek.dto.request.ReorderBoardStatusesRequest;
 import nl.tijsbeek.dto.response.BoardResponse;
 import nl.tijsbeek.dto.response.BoardViewResponse;
 import nl.tijsbeek.dto.response.StatusResponse;
@@ -68,6 +69,16 @@ public class BoardController {
     @ResponseStatus(HttpStatus.OK)
     public List<StatusResponse> receiveStatus(@PathVariable final long boardId) {
         return boardStatusService.getAllByBoardId(boardId)
+                .stream()
+                .map(StatusResponse::fromDomain)
+                .toList();
+    }
+
+    @PutMapping("/{boardId}/status-order")
+    @ResponseStatus(HttpStatus.OK)
+    public List<StatusResponse> reorderStatuses(@PathVariable final long boardId,
+                                                @RequestBody ReorderBoardStatusesRequest request) {
+        return boardStatusService.reorderBoardStatuses(boardId, request.statusIds())
                 .stream()
                 .map(StatusResponse::fromDomain)
                 .toList();

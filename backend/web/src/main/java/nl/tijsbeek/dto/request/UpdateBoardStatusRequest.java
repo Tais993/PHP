@@ -6,15 +6,10 @@ import org.openapitools.jackson.nullable.JsonNullable;
 import static nl.tijsbeek.dto.FieldUpdateMapper.toFieldUpdate;
 
 public record UpdateBoardStatusRequest(
-        JsonNullable<String> title,
-        JsonNullable<Integer> position
+        JsonNullable<String> title
 ) {
 
     public FieldUpdate<String> titleToFieldUpdate() {
         return toFieldUpdate(title);
-    }
-
-    public FieldUpdate<Integer> positionToFieldUpdate() {
-        return toFieldUpdate(position);
     }
 }

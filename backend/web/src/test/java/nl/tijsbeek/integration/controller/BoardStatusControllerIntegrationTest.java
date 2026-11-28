@@ -1,6 +1,7 @@
 package nl.tijsbeek.integration.controller;
 
 import nl.tijsbeek.dto.request.CreateStatusRequest;
+import nl.tijsbeek.dto.request.ReorderBoardStatusesRequest;
 import nl.tijsbeek.dto.response.StatusResponse;
 import nl.tijsbeek.integration.fixtures.IntegrationTestBase;
 import nl.tijsbeek.testing.annotations.IntegrationTest;
@@ -14,6 +15,8 @@ import org.springframework.test.context.TestConstructor;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
+
+import java.util.List;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -77,32 +80,133 @@ class BoardStatusControllerIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void updateStatus_PositionOnly_PersistsPositionAndKeepsName() throws Exception {
-        long boardId = createBoard("Project", "");
-        long statusId = createStatus(boardId, "Todo", 2);
-
-        mockMvc.perform(patch("/board-status/{id}", statusId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"position": 0}
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(statusId))
-                .andExpect(jsonPath("$.boardId").value(boardId))
-                .andExpect(jsonPath("$.name").value("Todo"))
-                .andExpect(jsonPath("$.position").value(0));
-
-        expectStatus(statusId, boardId, "Todo", 0);
-    }
-
-    @Test
     void updateStatus_UnknownId_ReturnsNotFound() throws Exception {
         expectProblem(mockMvc.perform(patch("/board-status/{id}", 0L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"position": 2}
+                                {"title": "Updated"}
                                 """)),
                 HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void reorderStatuses_UpdatesAllPositionsInRequestedOrder() throws Exception {
+        // Arrange
+        long boardId = createBoard("Project", "");
+        long first = createStatus(boardId, "Todo", 4);
+        long second = createStatus(boardId, "Doing", 4);
+        long third = createStatus(boardId, "Done", 10);
+        ReorderBoardStatusesRequest request = new ReorderBoardStatusesRequest(List.of(third, first, second));
+
+        // Act & Assert
+        mockMvc.perform(put("/boards/{boardId}/status-order", boardId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(third))
+                .andExpect(jsonPath("$[0].position").value(0))
+                .andExpect(jsonPath("$[1].id").value(first))
+                .andExpect(jsonPath("$[1].position").value(1))
+                .andExpect(jsonPath("$[2].id").value(second))
+                .andExpect(jsonPath("$[2].position").value(2));
+
+        expectStatus(third, boardId, "Done", 0);
+        expectStatus(first, boardId, "Todo", 1);
+        expectStatus(second, boardId, "Doing", 2);
+    }
+
+    @Test
+    void reorderStatuses_UpdatesViewAndKeepsTasksAssigned() throws Exception {
+        // Arrange
+        long boardId = createBoard("Project", "");
+        long todoId = createStatus(boardId, "Todo", 0);
+        long doneId = createStatus(boardId, "Done", 1);
+        long todoTaskId = createTask(boardId, "Todo task", "Description", todoId);
+        long doneTaskId = createTask(boardId, "Done task", "Description", doneId);
+        long viewId = createView(boardId, "Board", "BOARD", "STATUS", "TITLE", "ASC", 0);
+        long otherBoardId = createBoard("Other", "");
+        long otherStatusId = createStatus(otherBoardId, "Other status", 8);
+        ReorderBoardStatusesRequest request = new ReorderBoardStatusesRequest(List.of(doneId, todoId));
+        String todoGroupPath = "$.groups['" + todoId + "']";
+        String doneGroupPath = "$.groups['" + doneId + "']";
+
+        // Act & Assert
+        mockMvc.perform(put("/boards/{boardId}/status-order", boardId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/views/{id}/tasks", viewId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(doneGroupPath + ".position").value(0))
+                .andExpect(jsonPath(doneGroupPath + ".items[0].id").value(doneTaskId))
+                .andExpect(jsonPath(doneGroupPath + ".items[0].status.id").value(doneId))
+                .andExpect(jsonPath(todoGroupPath + ".position").value(1))
+                .andExpect(jsonPath(todoGroupPath + ".items[0].id").value(todoTaskId))
+                .andExpect(jsonPath(todoGroupPath + ".items[0].status.id").value(todoId));
+        expectStatus(otherStatusId, otherBoardId, "Other status", 8);
+    }
+
+    @Test
+    void reorderStatuses_SameOrderTwice_LeavesOrderUnchanged() throws Exception {
+        // Arrange
+        long boardId = createBoard("Project", "");
+        long todoId = createStatus(boardId, "Todo", 0);
+        long doneId = createStatus(boardId, "Done", 1);
+        ReorderBoardStatusesRequest request = new ReorderBoardStatusesRequest(List.of(doneId, todoId));
+
+        // Act & Assert
+        mockMvc.perform(put("/boards/{boardId}/status-order", boardId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put("/boards/{boardId}/status-order", boardId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(doneId))
+                .andExpect(jsonPath("$[0].position").value(0))
+                .andExpect(jsonPath("$[1].id").value(todoId))
+                .andExpect(jsonPath("$[1].position").value(1));
+
+        expectStatus(doneId, boardId, "Done", 0);
+        expectStatus(todoId, boardId, "Todo", 1);
+    }
+
+    @Test
+    void reorderStatuses_InvalidListsDoNotChangePositions() throws Exception {
+        long boardId = createBoard("Project", "");
+        long first = createStatus(boardId, "Todo", 3);
+        long second = createStatus(boardId, "Done", 7);
+        long otherBoardId = createBoard("Other", "");
+        long other = createStatus(otherBoardId, "Other", 5);
+
+        for (String body : new String[] {
+                "{\"statusIds\":[%d]}".formatted(first),
+                "{\"statusIds\":[%d,%d]}".formatted(first, first),
+                "{\"statusIds\":[%d,%d]}".formatted(first, other),
+                "{\"statusIds\":[%d,%d]}".formatted(first, Long.MAX_VALUE),
+                "{\"statusIds\":[%d,null]}".formatted(first),
+                "{\"statusIds\":null}",
+                "{}"
+        }) {
+            expectProblem(mockMvc.perform(put("/boards/{boardId}/status-order", boardId)
+                    .contentType(MediaType.APPLICATION_JSON).content(body)), HttpStatus.BAD_REQUEST);
+        }
+        expectStatus(first, boardId, "Todo", 3);
+        expectStatus(second, boardId, "Done", 7);
+        expectStatus(other, otherBoardId, "Other", 5);
+    }
+
+    @Test
+    void reorderStatuses_EmptyBoardAndUnknownBoard() throws Exception {
+        long boardId = createBoard("Empty", "");
+        mockMvc.perform(put("/boards/{boardId}/status-order", boardId)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"statusIds\":[]}"))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
+        expectProblem(mockMvc.perform(put("/boards/{boardId}/status-order", 0L)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"statusIds\":[]}")), HttpStatus.NOT_FOUND);
     }
 
     @Test
@@ -118,6 +222,30 @@ class BoardStatusControllerIntegrationTest extends IntegrationTestBase {
 
         mockMvc.perform(get("/board-status/{id}", statusId))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteStatus_ClearsTasksStatusAndKeepsOtherTasksUnchanged() throws Exception {
+        // Arrange
+        long boardId = createBoard("Project", "");
+        long statusId = createStatus(boardId, "Todo", 0);
+        long otherStatusId = createStatus(boardId, "Done", 1);
+        long taskId = createTask(boardId, "Task", "Description", statusId);
+        long otherTaskId = createTask(boardId, "Other", "Description", otherStatusId);
+
+        // Act & Assert
+        mockMvc.perform(delete("/board-status/{id}", statusId))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/tasks/{id}", taskId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.boardId").value(boardId))
+                .andExpect(jsonPath("$.title").value("Task"))
+                .andExpect(jsonPath("$.status").doesNotExist());
+        mockMvc.perform(get("/tasks/{id}", otherTaskId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status.id").value(otherStatusId));
+        expectStatus(otherStatusId, boardId, "Done", 1);
     }
 
     private void expectStatus(long statusId, long boardId, String name, int position) throws Exception {

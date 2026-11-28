@@ -35,7 +35,7 @@ public class BoardStatusController {
     @PatchMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
     public StatusResponse update(@PathVariable long id, @RequestBody UpdateBoardStatusRequest request) {
-        return StatusResponse.fromDomain(boardStatusService.updateBoardStatus(id, request.titleToFieldUpdate(), request.positionToFieldUpdate()));
+        return StatusResponse.fromDomain(boardStatusService.updateBoardStatus(id, request.titleToFieldUpdate()));
     }
 
 

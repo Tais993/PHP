@@ -36,12 +36,12 @@ public class BoardStatusServiceImpl implements BoardStatusService {
 
     @Override
     public List<BoardStatus> getAllBoardStatuses() {
-        return List.of();
+        return boardStatusRepository.findAll();
     }
 
     @Override
     public List<BoardStatus> getAllByBoardId(long boardId) {
-        return List.of();
+        return boardStatusRepository.findAllByBoardId(boardId);
     }
 
     @Override

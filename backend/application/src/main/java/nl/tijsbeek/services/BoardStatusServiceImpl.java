@@ -3,19 +3,14 @@ package nl.tijsbeek.services;
 import nl.tijsbeek.entities.BoardStatus;
 import nl.tijsbeek.exceptions.BoardNotFoundException;
 import nl.tijsbeek.exceptions.BoardStatusNotFoundException;
-import nl.tijsbeek.exceptions.InvalidStatusOrderException;
 import nl.tijsbeek.interfaces.repositories.BoardRepository;
 import nl.tijsbeek.interfaces.repositories.BoardStatusRepository;
 import nl.tijsbeek.interfaces.services.BoardStatusService;
 import nl.tijsbeek.interfaces.services.FieldUpdate;
-import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Service;
 
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 @Service
 public class BoardStatusServiceImpl implements BoardStatusService {
@@ -70,27 +65,12 @@ public class BoardStatusServiceImpl implements BoardStatusService {
         if (!boardRepository.existsById(boardId)) {
             throw new BoardNotFoundException(boardId);
         }
-
-        Map<Long, BoardStatus> statusesById = boardStatusRepository.findAllByBoardId(boardId)
-                .stream()
-                .collect(Collectors.toMap(BoardStatus::getId, status -> status));
-
-        if (statusIds == null || statusIds.size() != statusesById.size()
-                || !new HashSet<>(statusIds).equals(statusesById.keySet())) {
-            throw new InvalidStatusOrderException("statusIds must contain every status on the board exactly once");
-        }
-
-        return boardStatusRepository.saveAll(orderStatuses(statusIds, statusesById));
-    }
-
-    private static @NonNull List<BoardStatus> orderStatuses(List<Long> statusIds, Map<Long, BoardStatus> statusesById) {
-        List<BoardStatus> orderedStatuses = statusIds.stream().map(statusesById::get).toList();
-
-        for (int position = 0; position < orderedStatuses.size(); position++) {
-            orderedStatuses.get(position).setPosition(position);
-        }
-
-        return orderedStatuses;
+        return boardStatusRepository.saveAll(
+                Ordering.reorder(statusIds,
+                        boardStatusRepository.findAllByBoardId(boardId),
+                        BoardStatus::getId, BoardStatus::setPosition,
+                        "statusIds must contain every status on the board exactly once")
+        );
     }
 
 

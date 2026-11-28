@@ -22,7 +22,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return createProblem(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
-    @ExceptionHandler({InvalidTaskReferenceException.class, InvalidFilterRulesException.class, InvalidStatusOrderException.class})
+    @ExceptionHandler({InvalidTaskReferenceException.class, InvalidFilterRulesException.class, InvalidOrderException.class})
     public ProblemDetail handleBadRequest(RuntimeException exception) {
         return createProblem(HttpStatus.BAD_REQUEST, exception.getMessage());
     }

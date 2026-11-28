@@ -1,39 +1,34 @@
 import {type SubmitEvent, useState} from 'react';
-import {Alert, Button, Divider, Group, NativeSelect, Popover, Stack, TextInput} from '@mantine/core';
-import type {ViewDetails} from '../../providers/BoardViewsContext.ts';
+import {Alert, Button, Divider, Group, Popover, Stack, TextInput} from '@mantine/core';
 import type {ViewMutationStatus} from '../../providers/boardViewSettings.ts';
 import type {BoardViewData} from '../types/BoardViewData.ts';
 
 type ViewOptionsPopoverProps = {
     view: BoardViewData;
-    position: number;
-    viewCount: number;
     mutationStatus: ViewMutationStatus;
-    onSave: (details: ViewDetails) => Promise<boolean>;
+    onSave: (name: string) => Promise<boolean>;
     onDuplicate: (name: string) => Promise<boolean>;
     onRefresh: () => Promise<boolean>;
 };
 
 export default function ViewOptionsPopover({
     view,
-    position,
-    viewCount,
     mutationStatus,
     onSave,
     onDuplicate,
     onRefresh,
 }: Readonly<ViewOptionsPopoverProps>) {
-    const [draft, setDraft] = useState<ViewDetails | null>(null);
+    const [draft, setDraft] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [duplicating, setDuplicating] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const trimmedName = draft?.name.trim() ?? '';
-    const changed = draft !== null && (trimmedName !== view.name || draft.position !== position);
+    const trimmedName = draft?.trim() ?? '';
+    const changed = trimmedName !== view.name;
     const editingDisabled = saving || duplicating || refreshing || mutationStatus.pending || mutationStatus.needsRefresh;
 
     function openEditor() {
-        setDraft({name: view.name, position});
+        setDraft(view.name);
         setError(null);
     }
 
@@ -46,7 +41,7 @@ export default function ViewOptionsPopover({
 
     async function saveDetails(event: SubmitEvent) {
         event.preventDefault();
-        if (!draft || editingDisabled) return;
+        if (draft === null || editingDisabled) return;
 
         if (!trimmedName) {
             setError('Enter a view name.');
@@ -64,7 +59,7 @@ export default function ViewOptionsPopover({
         setError(null);
 
         try {
-            if (await onSave({name: trimmedName, position: draft.position})) {
+            if (await onSave(trimmedName)) {
                 setDraft(null);
             } else {
                 setError('Could not save the view changes. Please try again.');
@@ -137,34 +132,24 @@ export default function ViewOptionsPopover({
                     aria-label={`Options for view ${view.name}`}
                     aria-expanded={draft !== null}
                     disabled={mutationStatus.pending}
-                    onClick={() => draft ? closeEditor() : openEditor()}
+                    onClick={() => draft !== null ? closeEditor() : openEditor()}
                 >
                     ⋯
                 </Button>
             </Popover.Target>
             <Popover.Dropdown maw="calc(100vw - 2rem)">
-                {draft && (
+                {draft !== null && (
                     <Stack component="form" gap="sm" onSubmit={saveDetails}>
                         {(error || mutationStatus.error) && (
                             <Alert color="red" role="alert">{error ?? mutationStatus.error}</Alert>
                         )}
                         <TextInput
                             label="View name"
-                            value={draft.name}
+                            value={draft}
                             maxLength={255}
                             required
                             disabled={editingDisabled}
-                            onChange={event => setDraft({...draft, name: event.currentTarget.value})}
-                        />
-                        <NativeSelect
-                            label="Position"
-                            value={String(draft.position)}
-                            data={Array.from({length: viewCount}, (_, index) => ({
-                                value: String(index + 1),
-                                label: String(index + 1),
-                            }))}
-                            disabled={editingDisabled || viewCount < 2}
-                            onChange={event => setDraft({...draft, position: Number(event.currentTarget.value)})}
+                            onChange={event => setDraft(event.currentTarget.value)}
                         />
                         <Divider/>
                         <Button

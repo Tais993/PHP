@@ -8,11 +8,6 @@ export type NewBoardView = ViewSorting & {
     groupBy: 'STATUS';
 };
 
-export type ViewDetails = {
-    name: string;
-    position: number;
-};
-
 type BoardViewsContextValue = {
     boardViews: BoardViewData[];
     selectedView: BoardViewData | null;
@@ -25,7 +20,8 @@ type BoardViewsContextValue = {
     saveFilterRules: (viewId: number, filterRules: FilterRule[]) => Promise<boolean>;
     saveSorting: (viewId: number, sorting: ViewSorting) => Promise<boolean>;
     reloadViewSettings: (viewId: number) => Promise<boolean>;
-    saveViewDetails: (viewId: number, details: ViewDetails) => Promise<boolean>;
+    renameView: (viewId: number, name: string) => Promise<boolean>;
+    reorderViews: (viewIds: number[]) => Promise<boolean>;
     duplicateView: (viewId: number, name: string) => Promise<boolean>;
     refreshBoardViews: () => Promise<boolean>;
 };

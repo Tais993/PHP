@@ -1,7 +1,7 @@
 import {type ReactNode, useCallback, useRef, useSyncExternalStore} from 'react';
 import {ApiResponseError, request} from '../api/request.ts';
 import type {BoardViewData, FilterRule, ViewSorting} from '../components/types/BoardViewData.ts';
-import {BoardViewsContext, type NewBoardView, type ViewDetails} from './BoardViewsContext.ts';
+import {BoardViewsContext, type NewBoardView} from './BoardViewsContext.ts';
 import {useAsyncResource} from './useAsyncResource.ts';
 import {
     beginBoardViewMutation,
@@ -39,30 +39,6 @@ async function fetchBoardViews(targetBoardId: number) {
         parseProblemDetail: true,
     });
     return orderBoardViews(await response.json() as BoardViewData[]);
-}
-
-function prepareViewDetailsUpdate(boardViews: BoardViewData[], viewId: number, details: ViewDetails) {
-    const fromIndex = boardViews.findIndex(view => view.id === viewId);
-    if (fromIndex === -1) {
-        throw new Error('This view is no longer on the current board.');
-    }
-
-    const name = details.name.trim();
-    if (!name || name.length > 255) {
-        throw new Error('View name must contain 1–255 characters.');
-    }
-    if (!Number.isInteger(details.position) || details.position < 1 || details.position > boardViews.length) {
-        throw new Error('Choose a position within the current view list.');
-    }
-
-    const view = boardViews[fromIndex];
-    const toIndex = details.position - 1;
-    const viewIds = fromIndex === toIndex ? null : boardViews.map(({id}) => id);
-    if (viewIds) {
-        viewIds.splice(fromIndex, 1);
-        viewIds.splice(toIndex, 0, viewId);
-    }
-    return {view, name, viewIds};
 }
 
 export function BoardViewsProvider({
@@ -193,12 +169,14 @@ export function BoardViewsProvider({
             : Promise.resolve(false);
     }
 
-    async function saveViewDetails(viewId: number, details: ViewDetails): Promise<boolean> {
+    async function saveViewChange(
+        save: (signal: AbortSignal) => Promise<BoardViewData[]>,
+        refreshOnRejection: boolean,
+    ): Promise<boolean> {
         if (loading || error) {
             throw new Error('Reload the board before changing view details.');
         }
 
-        const {view, name, viewIds} = prepareViewDetailsUpdate(boardViews, viewId, details);
         if (hasUnsettledViewSettings(boardId)) {
             throw new Error('Reload the affected view settings before changing view details.');
         }
@@ -210,70 +188,64 @@ export function BoardViewsProvider({
 
         invalidateBoardListReads(boardId);
         const signal = AbortSignal.timeout(15_000);
-        let renameSaved = false;
-        let reorderStarted = false;
-
         try {
-            let updatedViews = boardViews;
-            if (name !== view.name) {
-                const response = await request(`/views/${viewId}/details`, {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({name}),
-                    signal,
-                }, {
-                    fallbackMessage: 'Could not rename view.',
-                    parseProblemDetail: true,
-                });
-                renameSaved = true;
-                const renamedView: BoardViewData = await response.json();
-                updatedViews = boardViews.map(item => item.id === viewId ? renamedView : item);
-            }
-
-            if (viewIds) {
-                reorderStarted = true;
-                const response = await request(`/boards/${boardId}/view-order`, {
-                    method: 'PUT',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({viewIds}),
-                    signal,
-                }, {
-                    fallbackMessage: 'Could not reorder board views.',
-                    parseProblemDetail: true,
-                });
-                updatedViews = await response.json() as BoardViewData[];
-            }
-
-            applyBoardViews(boardId, orderBoardViews(updatedViews));
+            applyBoardViews(boardId, orderBoardViews(await save(signal)));
             finishBoardViewMutation(boardId);
             return true;
         } catch (exception) {
             if (exception instanceof ApiResponseError && exception.status < 500) {
-                if (!reorderStarted) {
+                if (!refreshOnRejection) {
                     finishBoardViewMutation(boardId, {error: exception.message});
                     throw exception;
                 }
-                const message = renameSaved
-                    ? `The view was renamed, but the order could not be saved. ${exception.message}`
-                    : exception.message;
+                const message = exception.message;
                 const refreshed = await recoverUncertainMutation(boardId, message);
                 throw new Error(refreshed
                     ? message
                     : getBoardViewMutationStatus(boardId).error ?? message);
             }
 
-            let uncertainMessage = 'The view update outcome is uncertain.';
-            if (signal.aborted) {
-                uncertainMessage = 'The view update timed out.';
-            } else if (renameSaved && reorderStarted) {
-                uncertainMessage = 'The view was renamed, but the order update outcome is uncertain.';
-            }
+            const uncertainMessage = signal.aborted
+                ? 'The view update timed out.'
+                : 'The view update outcome is uncertain.';
             const refreshed = await recoverUncertainMutation(boardId, uncertainMessage);
             if (refreshed) {
                 throw new Error(`${uncertainMessage} The board list was refreshed; verify the result before trying again.`);
             }
             throw new Error(getBoardViewMutationStatus(boardId).error ?? uncertainMessage);
         }
+    }
+
+    async function renameView(viewId: number, requestedName: string): Promise<boolean> {
+        const view = boardViews.find(item => item.id === viewId);
+        if (!view) throw new Error('This view is no longer on the current board.');
+
+        const name = requestedName.trim();
+        if (!name || name.length > 255) throw new Error('View name must contain 1–255 characters.');
+        if (name === view.name) return true;
+
+        return saveViewChange(async signal => {
+            const response = await request(`/views/${viewId}/details`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({name}),
+                signal,
+            }, {fallbackMessage: 'Could not rename view.', parseProblemDetail: true});
+            const renamedView: BoardViewData = await response.json();
+            return boardViews.map(item => item.id === viewId ? renamedView : item);
+        }, false);
+    }
+
+    function reorderViews(viewIds: number[]): Promise<boolean> {
+        return saveViewChange(async signal => {
+            const response = await request(`/boards/${boardId}/view-order`, {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({viewIds}),
+                signal,
+            }, {fallbackMessage: 'Could not reorder board views.', parseProblemDetail: true});
+            return await response.json() as BoardViewData[];
+        }, true);
     }
 
     async function duplicateView(viewId: number, requestedName: string): Promise<boolean> {
@@ -410,7 +382,8 @@ export function BoardViewsProvider({
                 saveFilterRules,
                 saveSorting,
                 reloadViewSettings,
-                saveViewDetails,
+                renameView,
+                reorderViews,
                 duplicateView,
                 refreshBoardViews,
             }}

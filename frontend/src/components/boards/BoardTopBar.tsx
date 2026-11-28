@@ -6,7 +6,9 @@ import {TasksContext} from "../../providers/TasksContext.ts";
 import {Link} from "react-router";
 import AddViewButton from "../buttons/AddViewButton.tsx";
 import ViewOptionsPopover from "./ViewOptionsPopover.tsx";
-import {useViewDragAndDrop} from "../../hooks/useViewDragAndDrop.ts";
+import {useHorizontalReordering} from "../../hooks/useHorizontalReordering.ts";
+
+const viewDragType = 'application/x-board-view-id';
 
 export default function BoardTopBar() {
     const boardsContext = useContext(BoardsContext);
@@ -41,7 +43,7 @@ export default function BoardTopBar() {
 
     const canReorder = boardViews.length > 1 && !boardViewsLoading && !boardViewsError
         && !viewMutationStatus.pending && !viewMutationStatus.needsRefresh;
-    const drag = useViewDragAndDrop(boardViews, reorderViews, !canReorder);
+    const drag = useHorizontalReordering(boardViews.map(({id}) => id), viewDragType, reorderViews, !canReorder);
 
     async function dropView(event: DragEvent<HTMLElement>, viewId: number, boardId: number) {
         try {
@@ -107,7 +109,7 @@ export default function BoardTopBar() {
                             onDragLeave={event => drag.dragLeave(event, boardView.id)}
                             onDrop={event => void dropView(event, boardView.id, boardView.boardId)}
                             style={{
-                                opacity: drag.draggedViewId === boardView.id ? 0.5 : 1,
+                                opacity: drag.draggedId === boardView.id ? 0.5 : 1,
                                 boxShadow: drag.dropTarget?.id === boardView.id
                                     ? `inset ${drag.dropTarget.side === 'before' ? '2px' : '-2px'} 0 var(--mantine-color-blue-6)`
                                     : undefined,

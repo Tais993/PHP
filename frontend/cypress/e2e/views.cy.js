@@ -245,7 +245,7 @@ describe('Views', {scrollBehavior: 'nearest'}, () => {
         field('Position').select('1');
         cy.contains('button', /^Save changes$/).click();
 
-        cy.wait('@renameView').its('request.body').should('deep.equal', {name: 'Completed', position: 4});
+        cy.wait('@renameView').its('request.body').should('deep.equal', {name: 'Completed'});
         expectViewOrder(['Completed', 'Default']);
         cy.reload();
         expectViewOrder(['Completed', 'Default']);

@@ -255,7 +255,7 @@ class BoardStatusRepositoryIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void deleteStatus_ReferencedByTask_RejectsDeletionAndPreservesTaskAndStatus() {
+    void deleteStatus_ReferencedByTasks_ClearsTheirStatusAndPreservesTasks() {
         // Arrange
         Board board = createBoard("BoardOne");
         BoardStatus status = saveStatus(board, "To do", 0);
@@ -263,27 +263,36 @@ class BoardStatusRepositoryIntegrationTest extends IntegrationTestBase {
                 board.getId(), "TaskOne", "Task with a status", null, status
         ));
         Task originalTask = taskRepository.findById(task.getId()).orElseThrow();
-        Long statusId = status.getId();
+        Task secondTask = taskRepository.save(new Task(
+                board.getId(), "TaskTwo", "Another task", null, status
+        ));
+        BoardStatus remainingStatus = saveStatus(board, "Done", 1);
+        Task unaffectedTask = taskRepository.save(new Task(
+                board.getId(), "TaskThree", "Unchanged task", null, remainingStatus
+        ));
 
-        // Act & Assert
-        assertThatThrownBy(() -> boardStatusRepository.deleteById(statusId))
-                .isInstanceOf(DataIntegrityViolationException.class);
-        assertThat(boardStatusRepository.findById(statusId)).hasValueSatisfying(foundStatus -> {
-            assertThat(foundStatus.getBoardId()).isEqualTo(board.getId());
-            assertThat(foundStatus.getName()).isEqualTo("To do");
-            assertThat(foundStatus.getPosition()).isZero();
-        });
+        // Act
+        boardStatusRepository.deleteById(status.getId());
+
+        // Assert
+        assertThat(boardStatusRepository.findById(status.getId())).isEmpty();
         assertThat(taskRepository.findById(task.getId())).hasValueSatisfying(foundTask -> {
             assertThat(foundTask.getBoardId()).isEqualTo(board.getId());
             assertThat(foundTask.getTitle()).isEqualTo("TaskOne");
             assertThat(foundTask.getDescription()).isEqualTo("Task with a status");
             assertThat(originalTask.getCreatedAt()).isNotNull();
             assertThat(foundTask.getCreatedAt()).isEqualTo(originalTask.getCreatedAt());
-            assertThat(foundTask.getStatus().getId()).isEqualTo(status.getId());
-            assertThat(foundTask.getStatus().getBoardId()).isEqualTo(board.getId());
+            assertThat(foundTask.getStatus()).isNull();
         });
+        assertThat(taskRepository.findById(secondTask.getId())).hasValueSatisfying(foundTask -> {
+            assertThat(foundTask.getBoardId()).isEqualTo(board.getId());
+            assertThat(foundTask.getStatus()).isNull();
+        });
+        assertThat(taskRepository.findById(unaffectedTask.getId())).hasValueSatisfying(foundTask ->
+                assertThat(foundTask.getStatus().getId()).isEqualTo(remainingStatus.getId()));
+        assertThat(boardRepository.findById(board.getId())).isPresent();
         assertThat(boardStatusRepository.findAll()).hasSize(1);
-        assertThat(taskRepository.findAll()).hasSize(1);
+        assertThat(taskRepository.findAll()).hasSize(3);
     }
 
     private Board createBoard(String title) {

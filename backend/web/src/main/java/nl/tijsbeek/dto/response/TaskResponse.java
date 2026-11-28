@@ -1,7 +1,9 @@
 package nl.tijsbeek.dto.response;
 
+import nl.tijsbeek.entities.BoardStatus;
 import nl.tijsbeek.entities.Task;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDateTime;
 
@@ -12,9 +14,10 @@ public record TaskResponse(
         String description,
         LocalDateTime createdAt,
         LocalDateTime dueDate,
-        StatusResponse status) {
+        @Nullable StatusResponse status) {
 
     public static @NonNull TaskResponse fromDomain(@NonNull Task task) {
+        BoardStatus status = task.getStatus();
         return new TaskResponse(
                 task.getId(),
                 task.getBoardId(),
@@ -22,7 +25,7 @@ public record TaskResponse(
                 task.getDescription(),
                 task.getCreatedAt(),
                 task.getDueDate(),
-                StatusResponse.fromDomain(task.getStatus())
+                status == null ? null : StatusResponse.fromDomain(status)
         );
     }
 }

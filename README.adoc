@@ -185,40 +185,13 @@ docker compose up -d --build
 * PostgreSQL is exposed on port `5434`
 * To stop the containers while preserving database volume: `docker compose down`
 
-== REST API & OpenAPI Documentation
+== API Documentation
 
-Interactive API documentation and schema exploration are provided by SpringDoc OpenAPI.
+SpringDoc provides an interactive API reference where you can explore and try the available endpoints.
 
-* *Swagger UI*: `http://localhost:8080/api/swagger-ui/index.html` (or `<backend-url>/api/swagger-ui/index.html`)
-* *OpenAPI JSON*: `http://localhost:8080/api/v3/api-docs`
-
-=== Core Endpoints Summary
-
-All routes are served relative to the `/api` context path:
-
-[cols="1,2,3",options="header"]
-|===
-|Method |Endpoint |Description
-
-3+|*Boards*
-|`POST` |`/api/boards` |Create a new board (`201 Created`)
-|`GET` |`/api/boards` |List all boards (`200 OK`)
-|`GET` |`/api/boards/+{id}+` |Get board details by ID (`200 OK` or `404 Not Found`)
-|`GET` |`/api/boards/+{boardId}+/tasks` |Get all tasks belonging to a board (`200 OK`)
-|`GET` |`/api/boards/+{boardId}+/views` |Get all views configured for a board (`200 OK`)
-|`DELETE` |`/api/boards/+{id}+` |Delete a board by ID (`204 No Content`)
-
-3+|*Tasks*
-|`POST` |`/api/tasks` |Create a new task (`201 Created`)
-|`GET` |`/api/tasks` |List all tasks across boards (`200 OK`)
-|`GET` |`/api/tasks/+{id}+` |Get task details by ID (`200 OK` or `404 Not Found`)
-|`POST` |`/api/tasks/+{id}+/status` |Update task status / column (`200 OK`)
-|`DELETE` |`/api/tasks/+{id}+` |Delete a task by ID (`204 No Content`)
-
-3+|*Views*
-|`GET` |`/api/views/+{viewId}+` |Get a specific board view configuration (`200 OK`)
-|`GET` |`/api/views/+{viewId}+/tasks` |Get board tasks grouped by status for Kanban rendering (`200 OK`)
-|===
+* *Local Swagger UI*: http://localhost:8080/api/swagger-ui/index.html[Open the interactive API reference]
+* *Production Swagger UI*: https://personal-home-page-30cd48c1ef7c.herokuapp.com/api/swagger-ui/index.html[Open the production API reference]
+* *OpenAPI JSON*: http://localhost:8080/api/v3/api-docs[View the local API schema]
 
 == Deployment
 

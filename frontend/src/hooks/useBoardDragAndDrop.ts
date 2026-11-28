@@ -1,6 +1,7 @@
-import type { DragEvent } from 'react';
-import { useMemo, useState } from 'react';
-import type { TaskData } from '../components/types/TaskData.ts';
+import type {DragEvent} from 'react';
+import {useMemo, useState} from 'react';
+import type {TaskData} from '../components/types/TaskData.ts';
+import {allowMoveDrop, leftDropTarget} from './dragAndDrop.ts';
 
 type GroupData = {
     id: number | null;
@@ -65,15 +66,14 @@ export function useBoardDragAndDrop({ groupsRecord, moveTask }: UseBoardDragAndD
     };
 
     const handleDragOver = (event: DragEvent<HTMLElement>, statusId: number | null) => {
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'move';
+        allowMoveDrop(event);
         if (draggedTaskId !== null && hoveredStatusId !== statusId) {
             setHoveredStatusId(statusId);
         }
     };
 
     const handleDragLeave = (event: DragEvent<HTMLElement>) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+        if (leftDropTarget(event)) {
             if (draggedTaskId !== null) {
                 setHoveredStatusId(undefined);
             }

@@ -1,16 +1,18 @@
 import {Button, Divider, Group, ScrollArea} from "@mantine/core";
-import {useContext} from "react";
+import {type DragEvent, useContext, useState} from "react";
 import {BoardsContext} from "../../providers/BoardsContext.ts";
 import {BoardViewsContext} from "../../providers/BoardViewsContext.ts";
 import {TasksContext} from "../../providers/TasksContext.ts";
 import {Link} from "react-router";
 import AddViewButton from "../buttons/AddViewButton.tsx";
 import ViewOptionsPopover from "./ViewOptionsPopover.tsx";
+import {useViewDragAndDrop} from "../../hooks/useViewDragAndDrop.ts";
 
 export default function BoardTopBar() {
     const boardsContext = useContext(BoardsContext);
     const boardViewsContext = useContext(BoardViewsContext);
     const tasksContext = useContext(TasksContext);
+    const [dropError, setDropError] = useState<{ boardId: number; message: string } | null>(null);
 
     if (!boardsContext) {
         throw new Error('TopBar must be inside BoardsProvider');
@@ -30,13 +32,24 @@ export default function BoardTopBar() {
         boardViews,
         loading: boardViewsLoading,
         error: boardViewsError,
-        saveViewDetails,
+        renameView,
+        reorderViews,
         duplicateView,
         viewMutationStatus,
         refreshBoardViews,
     } = boardViewsContext;
 
+    const canReorder = boardViews.length > 1 && !boardViewsLoading && !boardViewsError
+        && !viewMutationStatus.pending && !viewMutationStatus.needsRefresh;
+    const drag = useViewDragAndDrop(boardViews, reorderViews, !canReorder);
 
+    async function dropView(event: DragEvent<HTMLElement>, viewId: number, boardId: number) {
+        try {
+            await drag.drop(event, viewId);
+        } catch (error) {
+            setDropError({boardId, message: error instanceof Error ? error.message : 'Could not reorder board views.'});
+        }
+    }
 
     return (
         <ScrollArea type="auto">
@@ -70,7 +83,9 @@ export default function BoardTopBar() {
                 <Group>
                     {boardViewsLoading && <span>Loading boards...</span>}
                     {boardViewsError && <span>{boardViewsError}</span>}
-                    {viewMutationStatus.error && <span role="alert">{viewMutationStatus.error}</span>}
+                    {(viewMutationStatus.error || (dropError?.boardId === boardViews[0]?.boardId && dropError?.message)) && (
+                        <span role="alert">{viewMutationStatus.error ?? dropError?.message}</span>
+                    )}
                     {viewMutationStatus.needsRefresh && (
                         <Button
                             variant="default"
@@ -82,23 +97,42 @@ export default function BoardTopBar() {
                         </Button>
                     )}
 
-                    {boardViews.map((boardView, index) => (
-                        <Group key={boardView.id} gap={0} wrap="nowrap">
+                    {boardViews.map(boardView => (
+                        <Group
+                            key={boardView.id}
+                            data-cy="view-tab"
+                            gap={0}
+                            wrap="nowrap"
+                            onDragOver={event => drag.dragOver(event, boardView.id)}
+                            onDragLeave={event => drag.dragLeave(event, boardView.id)}
+                            onDrop={event => void dropView(event, boardView.id, boardView.boardId)}
+                            style={{
+                                opacity: drag.draggedViewId === boardView.id ? 0.5 : 1,
+                                boxShadow: drag.dropTarget?.id === boardView.id
+                                    ? `inset ${drag.dropTarget.side === 'before' ? '2px' : '-2px'} 0 var(--mantine-color-blue-6)`
+                                    : undefined,
+                            }}
+                        >
                             <Button
                                 data-cy="view-link"
                                 variant="subtle"
                                 color="gray"
                                 component={Link}
+                                draggable={canReorder}
+                                onDragStart={event => {
+                                    setDropError(null);
+                                    drag.startDrag(event, boardView.id);
+                                }}
+                                onDragEnd={drag.endDrag}
+                                style={canReorder ? {cursor: 'grab', userSelect: 'none'} : undefined}
                                 to={`/boards/${boardView.boardId}/views/${boardView.id}`}
                             >
                                 {boardView.name}
                             </Button>
                             <ViewOptionsPopover
                                 view={boardView}
-                                position={index + 1}
-                                viewCount={boardViews.length}
                                 mutationStatus={viewMutationStatus}
-                                onSave={details => saveViewDetails(boardView.id, details)}
+                                onSave={name => renameView(boardView.id, name)}
                                 onDuplicate={name => duplicateView(boardView.id, name)}
                                 onRefresh={refreshBoardViews}
                             />

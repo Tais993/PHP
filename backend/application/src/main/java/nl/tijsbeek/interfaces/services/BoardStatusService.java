@@ -24,7 +24,10 @@ public interface BoardStatusService {
     List<BoardStatus> getAllByBoardId(long boardId);
 
     @Transactional
-    BoardStatus updateBoardStatus(long boardStatusId, FieldUpdate<String> name, FieldUpdate<Integer> position);
+    BoardStatus updateBoardStatus(long boardStatusId, FieldUpdate<String> name);
+
+    @Transactional
+    List<BoardStatus> reorderBoardStatuses(long boardId, List<Long> statusIds);
 
     @Transactional
     void deleteBoardStatus(long boardStatusId);

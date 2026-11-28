@@ -14,6 +14,9 @@ public interface BoardViewService {
     List<BoardView> getBoardViews(final long boardId);
 
     @Transactional
+    List<BoardView> reorderBoardViews(long boardId, List<Long> viewIds);
+
+    @Transactional
     void deleteBoardView(final long boardViewId);
 
     @Transactional

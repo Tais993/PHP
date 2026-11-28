@@ -2,8 +2,10 @@ package nl.tijsbeek.services;
 
 import nl.tijsbeek.entities.BoardView;
 import nl.tijsbeek.entities.FilterRule;
+import nl.tijsbeek.exceptions.BoardNotFoundException;
 import nl.tijsbeek.exceptions.BoardViewNotFoundException;
 import nl.tijsbeek.exceptions.InvalidFilterRulesException;
+import nl.tijsbeek.interfaces.repositories.BoardRepository;
 import nl.tijsbeek.interfaces.repositories.BoardStatusRepository;
 import nl.tijsbeek.interfaces.repositories.BoardViewRepository;
 import nl.tijsbeek.interfaces.services.BoardViewService;
@@ -17,15 +19,32 @@ public class BoardViewServiceImpl implements BoardViewService {
 
     private final BoardViewRepository boardViewRepository;
     private final BoardStatusRepository boardStatusRepository;
+    private final BoardRepository boardRepository;
 
-    public BoardViewServiceImpl(BoardViewRepository boardViewRepository, BoardStatusRepository boardStatusRepository) {
+    public BoardViewServiceImpl(BoardViewRepository boardViewRepository, BoardStatusRepository boardStatusRepository,
+                                BoardRepository boardRepository) {
         this.boardViewRepository = boardViewRepository;
         this.boardStatusRepository = boardStatusRepository;
+        this.boardRepository = boardRepository;
     }
 
     @Override
     public List<BoardView> getBoardViews(long boardId) {
         return boardViewRepository.findAllByBoardId(boardId);
+    }
+
+    @Override
+    public List<BoardView> reorderBoardViews(long boardId, List<Long> viewIds) {
+        if (!boardRepository.existsById(boardId)) {
+            throw new BoardNotFoundException(boardId);
+        }
+
+        return boardViewRepository.saveAll(
+                Ordering.reorder(viewIds,
+                        boardViewRepository.findAllByBoardId(boardId),
+                        BoardView::getId, BoardView::setPosition,
+                        "viewIds must contain every view on the board exactly once"
+                ));
     }
 
     @Override
@@ -47,7 +66,7 @@ public class BoardViewServiceImpl implements BoardViewService {
     public BoardView duplicateBoardView(long boardViewId, String boardName) {
         return boardViewRepository.save(
                 boardViewRepository.findById(boardViewId)
-                .orElseThrow(() -> new BoardViewNotFoundException(boardViewId))
+                        .orElseThrow(() -> new BoardViewNotFoundException(boardViewId))
                         .duplicate(boardName));
     }
 

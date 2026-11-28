@@ -23,6 +23,9 @@ type TasksContextValue = {
     updateTask: (taskId: number, changes: TaskChanges) => Promise<TaskData>;
     getPendingTaskSave: (taskId: number) => Promise<TaskData> | undefined;
     moveTask: (taskId: number, statusId: number | null) => Promise<void>;
+    reorderStatuses: (statusIds: number[]) => Promise<void>;
+    statusOrderPending: boolean;
+    statusOrderError: string | null;
 };
 
 export const TasksContext = createContext<TasksContextValue | null>(null);

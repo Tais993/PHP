@@ -3,9 +3,12 @@ import type {DragEvent} from 'react';
 import {TaskList} from '../TaskList.tsx';
 import AddTaskButton from '../buttons/AddTaskButton.tsx';
 import type {TaskViewData} from '../types/TaskViewData.ts';
+import type {useHorizontalReordering} from '../../hooks/useHorizontalReordering.ts';
 
 type BoardColumnProps = {
     group: TaskViewData['groups'][string];
+    canReorderStatuses: boolean;
+    statusDrag: ReturnType<typeof useHorizontalReordering>;
     draggedTaskId: number | null;
     onDragEnter: (statusId: number | null) => void;
     onDragOver: (event: DragEvent<HTMLElement>, statusId: number | null) => void;
@@ -18,6 +21,8 @@ type BoardColumnProps = {
 
 export default function BoardColumn({
                                         group: { id, name, items },
+                                        canReorderStatuses,
+                                        statusDrag,
                                         draggedTaskId,
                                         onDragEnter,
                                         onDragOver,
@@ -27,6 +32,9 @@ export default function BoardColumn({
                                         onTaskDragEnd,
                                         onOpenTask,
                                     }: Readonly<BoardColumnProps>) {
+    const canDragStatus = id !== null && canReorderStatuses;
+    const statusDropTarget = statusDrag.dropTarget?.id === id ? statusDrag.dropTarget : null;
+
     return (
         <Paper
             component="section"
@@ -35,18 +43,39 @@ export default function BoardColumn({
             radius="sm"
             bg="gray.0"
             onDragEnter={() => onDragEnter(id)}
-            onDragOver={(event) => onDragOver(event, id)}
-            onDragLeave={onDragLeave}
-            onDrop={(event) => void onDrop(event, id)}
+            onDragOver={event => {
+                if (statusDrag.draggedId === null) onDragOver(event, id);
+                else if (id !== null) statusDrag.dragOver(event, id);
+            }}
+            onDragLeave={event => {
+                if (statusDrag.draggedId === null) onDragLeave(event);
+                else if (id !== null) statusDrag.dragLeave(event, id);
+            }}
+            onDrop={event => {
+                if (statusDrag.draggedId === null) void onDrop(event, id);
+                else if (id !== null) void statusDrag.drop(event, id);
+            }}
             style={{
                 flex: '1 0 300px',
                 minWidth: 300,
                 minHeight: 610,
                 display: 'flex',
                 flexDirection: 'column',
+                opacity: id !== null && statusDrag.draggedId === id ? 0.5 : 1,
+                boxShadow: statusDropTarget
+                    ? `inset ${statusDropTarget.side === 'before' ? '2px' : '-2px'} 0 var(--mantine-color-blue-6)`
+                    : undefined,
             }}
         >
-            <Group justify="space-between" p="sm">
+            <Group
+                justify="space-between"
+                p="sm"
+                data-cy="status-column-header"
+                draggable={canDragStatus}
+                onDragStart={canDragStatus ? event => statusDrag.startDrag(event, id) : undefined}
+                onDragEnd={statusDrag.endDrag}
+                style={canDragStatus ? {cursor: 'grab', userSelect: 'none'} : undefined}
+            >
                 <Title order={2} size="md" fw={600}>{name}</Title>
                 <Text size="sm" c="dimmed">{items.length}</Text>
             </Group>

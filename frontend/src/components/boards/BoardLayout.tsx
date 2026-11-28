@@ -10,6 +10,9 @@ import BoardColumn from './BoardColumn.tsx';
 import BoardTopBar from './BoardTopBar.tsx';
 import BoardViewControls from './BoardViewControls.tsx';
 import {useBoardDragAndDrop} from '../../hooks/useBoardDragAndDrop.ts';
+import {useHorizontalReordering} from '../../hooks/useHorizontalReordering.ts';
+
+const statusDragType = 'application/x-board-status-id';
 
 type BoardLayoutProps = {
     boardId: number;
@@ -36,7 +39,10 @@ export default function BoardLayout({ boardId, boardPath, taskId }: Readonly<Boa
         throw new Error('TopBar must be inside BoardViewsProvider');
     }
 
-    const { tasks, loading: tasksLoading, error: tasksError, moveTask } = tasksContext;
+    const {
+        tasks, loading: tasksLoading, error: tasksError, moveTask,
+        reorderStatuses, statusOrderPending, statusOrderError,
+    } = tasksContext;
     const { selectedView, settingsStatus, saveFilterRules, saveSorting, reloadViewSettings } = boardViewsContext;
     const boardTitle = boardsContext.boards.find(board => board.id === selectedView?.boardId)?.title;
     const taskCount = tasks && Object.values(tasks.groups).reduce((count, group) => count + group.items.length, 0);
@@ -54,6 +60,10 @@ export default function BoardLayout({ boardId, boardPath, taskId }: Readonly<Boa
         groupsRecord: tasks?.groups,
         moveTask,
     });
+
+    const statusIds = displayedGroups.flatMap(({id}) => id === null ? [] : [id]);
+    const canReorderStatuses = statusIds.length > 1 && !tasksLoading && !tasksError && !statusOrderPending;
+    const statusDrag = useHorizontalReordering(statusIds, statusDragType, reorderStatuses, !canReorderStatuses);
 
     function openTask(id: number) {
         void navigate(`${boardPath}/tasks/${id}`, { state: { taskOpenedFrom: boardPath } });
@@ -108,6 +118,8 @@ export default function BoardLayout({ boardId, boardPath, taskId }: Readonly<Boa
 
                 {tasksLoading && <Text c="dimmed" role="status">Loading tasks...</Text>}
                 {tasksError && <Alert color="red" role="alert">{tasksError}</Alert>}
+                {statusOrderPending && <Text c="dimmed" role="status">Saving status column order...</Text>}
+                {statusOrderError && <Alert color="red" role="alert">{statusOrderError}</Alert>}
                 {taskCount === 0 && Boolean(selectedView?.filterRules.length) && (
                     <Text c="dimmed" role="status" mb="sm">No tasks match these filters.</Text>
                 )}
@@ -118,6 +130,8 @@ export default function BoardLayout({ boardId, boardPath, taskId }: Readonly<Boa
                             <BoardColumn
                                 key={group.id ?? 'unassigned'}
                                 group={group}
+                                canReorderStatuses={canReorderStatuses}
+                                statusDrag={statusDrag}
                                 draggedTaskId={draggedTaskId}
                                 onDragEnter={handleDragEnter}
                                 onDragOver={handleDragOver}

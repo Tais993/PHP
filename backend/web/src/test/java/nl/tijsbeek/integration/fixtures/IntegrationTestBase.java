@@ -1,7 +1,12 @@
 package nl.tijsbeek.integration.fixtures;
 
 import nl.tijsbeek.testing.fixtures.DatabaseFixture;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.ResultActions;
+
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 public abstract class IntegrationTestBase extends DatabaseFixture {
 
@@ -10,6 +15,14 @@ public abstract class IntegrationTestBase extends DatabaseFixture {
     protected IntegrationTestBase(JdbcTemplate jdbcTemplate) {
         super(jdbcTemplate);
         this.jdbcTemplate = jdbcTemplate;
+    }
+
+    protected ResultActions expectProblem(ResultActions response, HttpStatus expectedStatus)
+            throws Exception {
+        return response
+                .andExpect(status().is(expectedStatus.value()))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(expectedStatus.value()));
     }
 
     protected long createBoard(String title, String description) {

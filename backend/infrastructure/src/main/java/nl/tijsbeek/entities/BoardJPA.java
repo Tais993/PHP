@@ -21,7 +21,8 @@ public class BoardJPA {
     @Column(name = "description", nullable = false, columnDefinition = "text")
     private String description;
 
-    @OneToMany(mappedBy = "board", cascade = CascadeType.ALL)
+    @OneToMany(mappedBy = "board", cascade = {CascadeType.PERSIST, CascadeType.MERGE,
+            CascadeType.REFRESH, CascadeType.DETACH})
     @OrderBy("position ASC, id ASC")
     private List<BoardStatusJPA> statuses = new ArrayList<>();
 

@@ -9,6 +9,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestConstructor;
@@ -24,7 +25,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @IntegrationTest
@@ -46,12 +48,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
 
     @Test
     void getFakeTaskById_ReturnsNotFound() throws Exception {
-        mockMvc.perform(
-                        get("/tasks/{id}", "9999")
-                )
-                .andExpect(status().isNotFound())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.status").value(404));
+        expectProblem(mockMvc.perform(get("/tasks/{id}", "9999")), HttpStatus.NOT_FOUND);
     }
 
     @Test
@@ -322,12 +319,10 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
 
         // Act & Assert
         try {
-            mockMvc.perform(post("/tasks")
+            expectProblem(mockMvc.perform(post("/tasks")
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(objectMapper.writeValueAsString(request)))
-                    .andExpect(status().isBadRequest())
-                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                    .andExpect(jsonPath("$.status").value(400));
+                            .content(objectMapper.writeValueAsString(request))),
+                    HttpStatus.BAD_REQUEST);
         } finally {
             // Verify existing tasks remain unchanged and no task was created
             assertThat(readTaskRows()).isEqualTo(tasksBefore);
@@ -341,12 +336,10 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
     @Test
     void createTask_MalformedJson_ReturnsBadRequestProblemDetail() throws Exception {
         // Act & Assert
-        mockMvc.perform(post("/tasks")
+        expectProblem(mockMvc.perform(post("/tasks")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":"))
-                .andExpect(status().isBadRequest())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.status").value(400));
+                        .content("{\"title\":")),
+                HttpStatus.BAD_REQUEST);
     }
 
     @Test

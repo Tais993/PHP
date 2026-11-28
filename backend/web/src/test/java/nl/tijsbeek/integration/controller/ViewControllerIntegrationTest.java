@@ -5,10 +5,12 @@ import nl.tijsbeek.testing.annotations.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestConstructor;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.Matchers.*;
@@ -115,14 +117,13 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
 
     @Test
     void updateViewDetails_MissingView_ReturnsNotFound() throws Exception {
-        mockMvc.perform(post("/views/{id}/details", Long.MAX_VALUE)
+        long missingViewId = Long.MAX_VALUE;
+        expectMissingView(mockMvc.perform(post("/views/{id}/details", missingViewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"Renamed view","position":2}
-                                """))
-                .andExpect(status().isNotFound())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.detail").value("Board view with ID " + Long.MAX_VALUE + " was not found"));
+                                """)),
+                missingViewId);
     }
 
     @Test
@@ -163,12 +164,11 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
 
     @Test
     void duplicateView_MissingView_ReturnsNotFound() throws Exception {
-        mockMvc.perform(post("/views/{id}/duplicate", Long.MAX_VALUE)
+        long missingViewId = Long.MAX_VALUE;
+        expectMissingView(mockMvc.perform(post("/views/{id}/duplicate", missingViewId)
                         .contentType(MediaType.TEXT_PLAIN)
-                        .content("Copy of view"))
-                .andExpect(status().isNotFound())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.detail").value("Board view with ID " + Long.MAX_VALUE + " was not found"));
+                        .content("Copy of view")),
+                missingViewId);
     }
 
     @Test
@@ -217,14 +217,12 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
     @Test
     void updateSortingView_MissingView_ReturnsNotFound() throws Exception {
         // Act & Assert
-        mockMvc.perform(put("/views/{id}/sorting", Long.MAX_VALUE)
+        expectProblem(mockMvc.perform(put("/views/{id}/sorting", Long.MAX_VALUE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"sortBy":"TITLE","sortDirection":"DESC"}
-                                """))
-                .andExpect(status().isNotFound())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.status").value(404))
+                                """)),
+                HttpStatus.NOT_FOUND)
                 .andExpect(jsonPath("$.detail").isString())
                 .andExpect(jsonPath("$.detail").value(not(blankOrNullString())));
     }
@@ -252,10 +250,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
     @Test
     void getView_MissingView_ReturnsNotFound() throws Exception {
         // Act & Assert
-        mockMvc.perform(get("/views/{id}", Long.MAX_VALUE))
-                .andExpect(status().isNotFound())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.status").value(404))
+        expectProblem(mockMvc.perform(get("/views/{id}", Long.MAX_VALUE)), HttpStatus.NOT_FOUND)
                 .andExpect(jsonPath("$.detail").isString())
                 .andExpect(jsonPath("$.detail").value(not(blankOrNullString())));
     }
@@ -263,10 +258,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
     @Test
     void getViewTasks_MissingView_ReturnsNotFoundProblemDetail() throws Exception {
         // Act & Assert
-        mockMvc.perform(get("/views/{id}/tasks", Long.MAX_VALUE))
-                .andExpect(status().isNotFound())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.status").value(404));
+        expectProblem(mockMvc.perform(get("/views/{id}/tasks", Long.MAX_VALUE)), HttpStatus.NOT_FOUND);
     }
 
     @Test
@@ -364,6 +356,12 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath(unassignedGroupPath + ".position", contains(greaterThan(assignedPosition))))
                 .andExpect(jsonPath(unassignedGroupPath + ".items[*].id", contains((int) taskA, (int) taskB)))
                 .andExpect(jsonPath(unassignedGroupPath + ".items[*].status", contains(nullValue(), nullValue())));
+    }
+
+    private void expectMissingView(ResultActions response, long viewId) throws Exception {
+        response.andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Board view with ID " + viewId + " was not found"));
     }
 
     private long createTask(long boardId, String title, Long statusId) {

@@ -9,6 +9,7 @@ import nl.tijsbeek.testing.annotations.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestConstructor;
@@ -18,7 +19,8 @@ import tools.jackson.databind.ObjectMapper;
 
 import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @IntegrationTest
@@ -42,10 +44,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
     @Test
     public void getFakeBoard_ReturnsNotFound() throws Exception {
         // Act & Assert
-        mockMvc.perform(get("/boards/{id}", 0L))
-                .andExpect(status().isNotFound())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.status").value(404));
+        expectProblem(mockMvc.perform(get("/boards/{id}", 0L)), HttpStatus.NOT_FOUND);
     }
 
     @Test

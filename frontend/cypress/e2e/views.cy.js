@@ -1,12 +1,12 @@
 import {
-  createBoard,
-  createBoardView,
-  createTask,
-  deleteBoardWithTasks,
-  getDefaultView,
-  getViewStatusIds,
-  replaceViewFilterRules,
-  setTaskDueDate,
+    createBoard,
+    createBoardView,
+    createTask,
+    deleteBoardWithTasks,
+    getDefaultView,
+    getViewStatusIds,
+    replaceViewFilterRules,
+    setTaskDueDate,
 } from '../support/board-fixtures.js';
 
 const viewLink = '[data-cy="view-link"]';
@@ -186,8 +186,18 @@ describe('Views', {scrollBehavior: 'nearest'}, () => {
   });
 
   it('reorders views', () => {
-    createBoardView(boardId, {name: 'Backlog', position: 1});
-    createBoardView(boardId, {name: 'Archive', position: 2});
+      let defaultId, backlogId, archiveId;
+      getDefaultView(boardId).then(({id}) => {
+          defaultId = id;
+      });
+      createBoardView(boardId, {name: 'Backlog', position: 1}).then(({id}) => {
+          backlogId = id;
+      });
+      createBoardView(boardId, {name: 'Archive', position: 2}).then(({id}) => {
+          archiveId = id;
+      });
+      cy.intercept('PUT', '**/view-order').as('reorderViews');
+      cy.intercept('POST', '**/views/*/details').as('updateDetails');
     visitBoard();
     expectViewOrder(['Default', 'Backlog', 'Archive']);
 
@@ -195,7 +205,12 @@ describe('Views', {scrollBehavior: 'nearest'}, () => {
     field('Position').select('1');
     cy.contains('button', /^Save changes$/).click();
 
+      cy.wait('@reorderViews').then(({request, response}) => {
+          expect(request.body).to.deep.equal({viewIds: [archiveId, defaultId, backlogId]});
+          expect(response.statusCode).to.equal(200);
+      });
     expectViewOrder(['Archive', 'Default', 'Backlog']);
+      cy.get('@updateDetails.all').should('have.length', 0);
     cy.reload();
     expectViewOrder(['Archive', 'Default', 'Backlog']);
   });
@@ -217,6 +232,24 @@ describe('Views', {scrollBehavior: 'nearest'}, () => {
       expectViewOrder([renamedView]);
     });
   });
+
+    it('renames and reorders a view in one save', () => {
+        createBoardView(boardId, {name: 'Archive', position: 4});
+        cy.intercept('POST', '**/views/*/details').as('renameView');
+        visitBoard();
+        expectViewOrder(['Default', 'Archive']);
+
+        openViewOptions('Archive');
+        field('View name').clear();
+        field('View name').type('Completed');
+        field('Position').select('1');
+        cy.contains('button', /^Save changes$/).click();
+
+        cy.wait('@renameView').its('request.body').should('deep.equal', {name: 'Completed', position: 4});
+        expectViewOrder(['Completed', 'Default']);
+        cy.reload();
+        expectViewOrder(['Completed', 'Default']);
+    });
 
   it('only shows tasks that match both the status and due date filters', () => {
     getDefaultView(boardId).then(({id}) => getViewStatusIds(id)).then(statusIds => {

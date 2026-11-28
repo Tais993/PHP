@@ -40,7 +40,7 @@ public class ViewController {
 
     @PostMapping("/{viewId}/details")
     public @NonNull BoardViewResponse update(@PathVariable final long viewId, @RequestBody UpdateBoardViewDetails details) {
-        return BoardViewResponse.fromDomain(boardViewService.updateBoardViewDetails(viewId, details.name(), details.position()));
+        return BoardViewResponse.fromDomain(boardViewService.updateBoardViewDetails(viewId, details.name()));
     }
 
     @PostMapping("/{viewId}/duplicate")

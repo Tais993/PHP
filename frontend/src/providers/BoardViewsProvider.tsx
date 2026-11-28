@@ -219,7 +219,7 @@ export function BoardViewsProvider({
                 const response = await request(`/views/${viewId}/details`, {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({name, position: view.position}),
+                    body: JSON.stringify({name}),
                     signal,
                 }, {
                     fallbackMessage: 'Could not rename view.',

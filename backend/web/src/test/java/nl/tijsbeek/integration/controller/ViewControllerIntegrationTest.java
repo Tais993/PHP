@@ -3,6 +3,8 @@ package nl.tijsbeek.integration.controller;
 import nl.tijsbeek.integration.fixtures.IntegrationTestBase;
 import nl.tijsbeek.testing.annotations.IntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
@@ -90,21 +92,23 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isBadRequest());
     }
 
-    @Test
-    void updateViewDetails_ValidRequest_SavesNameAndPosition() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"name\":\"Renamed view\"}",
+            "{\"name\":\"Renamed view\",\"position\":2}"
+    })
+    void updateViewDetails_ValidRequest_SavesNameAndKeepsPosition(String body) throws Exception {
         long boardId = createBoard("Project board", "");
-        long viewId = createView(boardId, "Original view", "BOARD", "STATUS", "CREATED_AT", "DESC", 0);
-        createView(boardId, "Other view", "BOARD", "STATUS", "TITLE", "ASC", 1);
+        long viewId = createView(boardId, "Original view", "BOARD", "STATUS", "CREATED_AT", "DESC", 4);
+        createView(boardId, "Other view", "BOARD", "STATUS", "TITLE", "ASC", 3);
 
         mockMvc.perform(post("/views/{id}/details", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"name":"Renamed view","position":2}
-                                """))
+                        .content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(viewId))
                 .andExpect(jsonPath("$.name").value("Renamed view"))
-                .andExpect(jsonPath("$.position").value(2))
+                .andExpect(jsonPath("$.position").value(4))
                 .andExpect(jsonPath("$.sortBy").value("CREATED_AT"))
                 .andExpect(jsonPath("$.sortDirection").value("DESC"));
 
@@ -112,7 +116,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].name", contains("Other view", "Renamed view")))
                 .andExpect(jsonPath("$[1].id").value(viewId))
-                .andExpect(jsonPath("$[1].position").value(2));
+                .andExpect(jsonPath("$[1].position").value(4));
     }
 
     @Test
@@ -121,7 +125,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
         expectMissingView(mockMvc.perform(post("/views/{id}/details", missingViewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"Renamed view","position":2}
+                                {"name":"Renamed view"}
                                 """)),
                 missingViewId);
     }

@@ -32,7 +32,7 @@ public interface BoardViewService {
     BoardView updateBoardView(BoardView boardView);
 
     @Transactional
-    BoardView updateBoardViewDetails(long viewId, String name, int position);
+    BoardView updateBoardViewDetails(long viewId, String name);
 
     @Transactional
     BoardView updateSortingOfBoardView(long viewId, BoardView.SortBy sortBy, BoardView.SortDirection sortDirection);

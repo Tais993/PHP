@@ -76,12 +76,11 @@ public class BoardViewServiceImpl implements BoardViewService {
     }
 
     @Override
-    public BoardView updateBoardViewDetails(long viewId, String name, int position) {
+    public BoardView updateBoardViewDetails(long viewId, String name) {
         BoardView boardView = boardViewRepository.findById(viewId)
                 .orElseThrow(() -> new BoardViewNotFoundException(viewId));
 
         boardView.setName(name);
-        boardView.setPosition(position);
 
         return updateBoardView(boardView);
     }

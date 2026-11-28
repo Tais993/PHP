@@ -179,7 +179,7 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void deleteBoardWithStatuses_RemovesAssociatedStatuses() {
+    void deleteBoardWithTasksAndStatuses_RemovesAssociatedTasksAndStatuses() {
         // Arrange
         Board savedBoard = boardRepository.save(
                 new Board(null, "BoardOne", "Board with statuses to delete", List.of(
@@ -191,6 +191,10 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
                 "SELECT COUNT(*) FROM board_status WHERE board_id = ?",
                 Long.class, savedBoard.getId()
         )).isEqualTo(2L);
+        jdbcTemplate.update("INSERT INTO task (board_id, title, description, status) VALUES (?, ?, ?, ?)",
+                savedBoard.getId(), "Assigned task", "", savedBoard.getStatuses().getFirst().getId());
+        jdbcTemplate.update("INSERT INTO task (board_id, title, description) VALUES (?, ?, ?)",
+                savedBoard.getId(), "Unassigned task", "");
 
         // Act
         boardRepository.deleteById(savedBoard.getId());
@@ -199,6 +203,10 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
         assertThat(boardRepository.findById(savedBoard.getId())).isEmpty();
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM board_status WHERE board_id = ?",
+                Long.class, savedBoard.getId()
+        )).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM task WHERE board_id = ?",
                 Long.class, savedBoard.getId()
         )).isZero();
     }

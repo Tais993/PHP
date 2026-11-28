@@ -15,5 +15,7 @@ public interface BoardViewRepository {
 
     BoardView save(BoardView view);
 
+    List<BoardView> saveAll(List<BoardView> views);
+
     void deleteById(long id);
 }

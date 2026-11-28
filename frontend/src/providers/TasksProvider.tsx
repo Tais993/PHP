@@ -1,10 +1,12 @@
 import {type ReactNode, useCallback, useContext, useMemo, useRef, useState} from 'react';
-import {request} from '../api/request.ts';
+import {ApiResponseError, request} from '../api/request.ts';
 import {BoardViewsContext} from './BoardViewsContext.ts';
 import type {TaskData} from '../components/types/TaskData.ts';
 import type {TaskViewData} from '../components/types/TaskViewData.ts';
 import {type NewTask, type TaskChanges, TasksContext} from './TasksContext.ts';
 import {useAsyncResource} from './useAsyncResource.ts';
+
+const pendingStatusOrders = new Map<number, Promise<Response>>();
 
 export function TasksProvider({
                                   boardId,
@@ -15,6 +17,8 @@ export function TasksProvider({
 }) {
 
     const [reloadCount, setReloadCount] = useState(0);
+    const [statusOrderPending, setStatusOrderPending] = useState(false);
+    const [statusOrderError, setStatusOrderError] = useState<string | null>(null);
     const pendingTaskSaves = useRef(new Map<number, Promise<TaskData>>());
     const getPendingTaskSave = useCallback((taskId: number) => pendingTaskSaves.current.get(taskId), []);
 
@@ -24,11 +28,17 @@ export function TasksProvider({
     const requestKey = `${boardId}:${selectedViewId}:${reloadCount}:${settingsRevision}`;
 
     const loadTasks = useCallback(async (signal: AbortSignal): Promise<TaskViewData> => {
+        // A different view or board visit can start loading while the order is being saved.
+        const pendingOrder = pendingStatusOrders.get(boardId);
+        if (pendingOrder) {
+            await pendingOrder.catch(() => undefined);
+            signal.throwIfAborted();
+        }
         const response = await request(`/views/${selectedViewId}/tasks`, {cache: 'no-store', signal}, {
             fallbackMessage: 'Could not load tasks',
         });
         return response.json();
-    }, [selectedViewId]);
+    }, [boardId, selectedViewId]);
     const {data: tasks, loading, error} = useAsyncResource(
         selectedViewId === null ? null : requestKey, loadTasks, 'Could not load tasks',
     );
@@ -110,8 +120,41 @@ export function TasksProvider({
         await updateTask(taskId, {status: statusId});
     }, [selectedViewId, updateTask]);
 
-    const value = useMemo(() => ({tasks, loading, error, createTask, updateTask, getPendingTaskSave, moveTask}),
-        [tasks, loading, error, createTask, updateTask, getPendingTaskSave, moveTask]);
+    const reorderStatuses = useCallback(async (statusIds: number[]): Promise<void> => {
+        if (!tasks || loading || error || pendingStatusOrders.has(boardId)) return;
+
+        setStatusOrderPending(true);
+        setStatusOrderError(null);
+        const signal = AbortSignal.timeout(15_000);
+        const save = request(`/boards/${boardId}/status-order`, {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({statusIds}),
+            signal,
+        }, {fallbackMessage: 'Could not reorder status columns.', parseProblemDetail: true});
+        pendingStatusOrders.set(boardId, save);
+
+        try {
+            await save;
+        } catch (exception) {
+            setStatusOrderError(exception instanceof ApiResponseError
+                ? exception.message
+                : 'Could not confirm the status column order.');
+        } finally {
+            pendingStatusOrders.delete(boardId);
+            // Reload the selected view to reconcile with the server, including after a failed save.
+            setReloadCount(current => current + 1);
+            setStatusOrderPending(false);
+        }
+    }, [boardId, tasks, loading, error]);
+
+    const value = useMemo(() => ({
+        tasks, loading, error, createTask, updateTask, getPendingTaskSave, moveTask,
+        reorderStatuses, statusOrderPending, statusOrderError,
+    }), [
+        tasks, loading, error, createTask, updateTask, getPendingTaskSave, moveTask,
+        reorderStatuses, statusOrderPending, statusOrderError,
+    ]);
 
     return (
         <TasksContext.Provider value={value}>

@@ -1,5 +1,6 @@
 import {
   createBoard,
+  createBoardView,
   createTask,
   deleteBoardWithTasks,
   getDefaultView,
@@ -148,6 +149,25 @@ describe('Tasks', () => {
 
   describe('Status columns', () => {
     let statusIds;
+    const columnHeader = '[data-cy="status-column-header"]';
+
+    function dragStatusBefore(source, target) {
+      cy.window().then(win => {
+        const dragEvent = {eventConstructor: 'DragEvent', dataTransfer: new win.DataTransfer()};
+        column(source).find(columnHeader).should('have.attr', 'draggable', 'true').trigger('dragstart', dragEvent);
+        column(target).scrollIntoView().then($column => {
+          const {left, top} = $column[0].getBoundingClientRect();
+          const dropEvent = {...dragEvent, clientX: left + 2, clientY: top + 2, scrollBehavior: false};
+          cy.wrap($column).trigger('dragover', dropEvent).trigger('drop', dropEvent);
+        });
+      });
+    }
+
+    function expectColumnOrder(names) {
+      cy.get(`${columnHeader} h2`).should(headings => {
+        expect([...headings].map(heading => heading.textContent)).to.deep.equal(names);
+      });
+    }
 
     beforeEach(() => {
       cy.viewport(1280, 800);
@@ -191,6 +211,54 @@ describe('Tasks', () => {
       cy.reload();
       column('Done').contains(taskCard, title).should('be.visible');
       column('To Do').contains(taskCard, title).should('not.exist');
+    });
+
+    it('reorders status columns across views and keeps their tasks', () => {
+      const title = 'Review the release notes';
+      const orderedColumns = ['Done', 'Backlog', 'To Do', 'In Progress', 'Unassigned'];
+      createTask(boardId, title, {statusId: statusIds.Done});
+      createTask(boardId, 'Triage incoming work');
+      createBoardView(boardId, {name: 'Sprint', position: 1});
+      cy.intercept('PUT', '**/status-order').as('reorderStatuses');
+      cy.intercept('PATCH', '**/tasks/*').as('moveTask');
+      cy.visit(viewPath);
+      expectColumnOrder(['Backlog', 'To Do', 'In Progress', 'Done', 'Unassigned']);
+      column('Unassigned').find(columnHeader).should('have.attr', 'draggable', 'false');
+
+      dragStatusBefore('Done', 'Backlog');
+
+      cy.wait('@reorderStatuses').then(({request, response}) => {
+        expect(request.body).to.deep.equal({statusIds: orderedColumns.slice(0, -1).map(name => statusIds[name])});
+        expect(response.statusCode).to.equal(200);
+      });
+      expectColumnOrder(orderedColumns);
+      column('Done').contains(taskCard, title).should('be.visible');
+      cy.get('@moveTask.all').should('have.length', 0);
+
+      cy.reload();
+      expectColumnOrder(orderedColumns);
+      cy.contains('[data-cy="view-link"]', 'Sprint').click();
+      expectColumnOrder(orderedColumns);
+      column('Done').contains(taskCard, title).should('be.visible');
+    });
+
+    it('shows a rejected reorder and lets the user retry', () => {
+      cy.intercept('PUT', '**/status-order').as('retryStatusOrder');
+      cy.intercept({method: 'PUT', url: '**/status-order', times: 1}, {
+        statusCode: 400,
+        body: {detail: 'The status list changed.'},
+      }).as('rejectStatusOrder');
+      cy.visit(viewPath);
+
+      dragStatusBefore('Done', 'Backlog');
+      cy.wait('@rejectStatusOrder');
+      cy.contains('[role="alert"]', 'The status list changed.').should('be.visible');
+      expectColumnOrder(['Backlog', 'To Do', 'In Progress', 'Done']);
+
+      dragStatusBefore('Done', 'Backlog');
+      cy.wait('@retryStatusOrder').its('response.statusCode').should('eq', 200);
+      expectColumnOrder(['Done', 'Backlog', 'To Do', 'In Progress']);
+      cy.contains('[role="alert"]', 'The status list changed.').should('not.exist');
     });
 
     it('filters out a task after its status changes in a saved view', () => {

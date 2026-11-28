@@ -29,7 +29,7 @@ public class BoardStatusServiceImpl implements BoardStatusService {
 
     @Override
     public Optional<BoardStatus> getBoardStatus(long boardStatusId) {
-        return Optional.empty();
+        return boardStatusRepository.findById(boardStatusId);
     }
 
     @Override
@@ -44,6 +44,6 @@ public class BoardStatusServiceImpl implements BoardStatusService {
 
     @Override
     public void deleteBoardStatus(long boardStatusId) {
-
+        boardStatusRepository.deleteById(boardStatusId);
     }
 }

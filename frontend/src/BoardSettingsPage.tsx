@@ -1,6 +1,7 @@
 import {type SubmitEvent, useContext, useState} from 'react';
 import {Alert, Button, Container, Group, Paper, Stack, Text, Textarea, TextInput, Title} from '@mantine/core';
 import {Link, useParams} from 'react-router';
+import BoardStatusSettings from './components/boards/BoardStatusSettings.tsx';
 import type {BoardData} from './components/types/BoardData.ts';
 import {type BoardChanges, BoardsContext} from './providers/BoardsContext.ts';
 
@@ -113,7 +114,10 @@ export default function BoardSettingsPage() {
                 {!validId && <Alert role="alert" color="red">Invalid board ID.</Alert>}
                 {validId && !loading && !error && !board && <Alert role="alert" color="red">Board not found.</Alert>}
                 {board && (
-                    <BoardSettingsForm key={board.id} board={board} onSave={changes => updateBoard(board.id, changes)}/>
+                    <Stack key={board.id} gap="lg">
+                        <BoardSettingsForm board={board} onSave={changes => updateBoard(board.id, changes)}/>
+                        <BoardStatusSettings boardId={board.id}/>
+                    </Stack>
                 )}
             </Stack>
         </Container>

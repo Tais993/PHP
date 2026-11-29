@@ -36,7 +36,7 @@ export function BoardsProvider({children}: { readonly children: ReactNode }) {
                 ...input,
                 title,
             }),
-        }, {fallbackMessage: 'Could not create board'});
+        }, {fallbackMessage: 'Could not create board', parseProblemDetail: true});
 
         const createdBoard: BoardData = await response.json();
 

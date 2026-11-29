@@ -1,5 +1,7 @@
 package nl.tijsbeek.entities;
 
+import nl.tijsbeek.exceptions.DomainValidationException;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -18,7 +20,7 @@ public class Board {
     public Board(Long id, String title, String description, List<BoardStatus> statuses) {
         this.id = id;
         this.title = requireValidTitle(title);
-        this.description = Objects.requireNonNull(description, "Board description is required");
+        this.description = requireValidDescription(description);
         this.statuses = requireValidStatuses(id, statuses);
     }
 
@@ -29,21 +31,24 @@ public class Board {
 
     private static String requireValidTitle(String title) {
         if (title == null || title.isBlank()) {
-            throw new IllegalArgumentException("Board title is required");
+            throw new DomainValidationException("title", "Board title is required");
         }
         if (title.length() > MAX_TITLE_LENGTH) {
-            throw new IllegalArgumentException(
+            throw new DomainValidationException("title",
                     "Board title cannot exceed " + MAX_TITLE_LENGTH + " characters");
         }
         return title;
     }
 
     private static List<BoardStatus> requireValidStatuses(Long boardId, List<BoardStatus> statuses) {
+        if (statuses == null || statuses.stream().anyMatch(Objects::isNull)) {
+            throw new DomainValidationException("statuses", "Board statuses must be a list of statuses");
+        }
         List<BoardStatus> copy = List.copyOf(statuses);
         for (BoardStatus status : copy) {
             Long statusBoardId = status.getBoardId();
             if (statusBoardId != null && !statusBoardId.equals(boardId)) {
-                throw new IllegalArgumentException("Board status must belong to the board");
+                throw new DomainValidationException("statuses", "Board status must belong to the board");
             }
         }
         return copy;
@@ -68,6 +73,13 @@ public class Board {
     }
 
     public void setDescription(String description) {
-        this.description = Objects.requireNonNull(description, "Board description is required");
+        this.description = requireValidDescription(description);
+    }
+
+    private static String requireValidDescription(String description) {
+        if (description == null) {
+            throw new DomainValidationException("description", "Board description is required");
+        }
+        return description;
     }
 }

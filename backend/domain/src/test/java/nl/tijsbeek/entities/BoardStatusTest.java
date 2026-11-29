@@ -1,5 +1,6 @@
 package nl.tijsbeek.entities;
 
+import nl.tijsbeek.exceptions.DomainValidationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -13,14 +14,18 @@ class BoardStatusTest {
     @ParameterizedTest
     @MethodSource("invalidNames")
     void rejectsInvalidNamesInBothConstructors(String name) {
-        assertThrows(IllegalArgumentException.class, () -> new BoardStatus(1L, name, 0));
-        assertThrows(IllegalArgumentException.class, () -> new BoardStatus(2L, 1L, name, 0));
+        assertEquals("name", assertThrows(DomainValidationException.class,
+                () -> new BoardStatus(1L, name, 0)).getField());
+        assertEquals("name", assertThrows(DomainValidationException.class,
+                () -> new BoardStatus(2L, 1L, name, 0)).getField());
     }
 
     @Test
     void rejectsNegativePositionInBothConstructors() {
-        assertThrows(IllegalArgumentException.class, () -> new BoardStatus(1L, "To do", -1));
-        assertThrows(IllegalArgumentException.class, () -> new BoardStatus(2L, 1L, "To do", -1));
+        assertEquals("position", assertThrows(DomainValidationException.class,
+                () -> new BoardStatus(1L, "To do", -1)).getField());
+        assertEquals("position", assertThrows(DomainValidationException.class,
+                () -> new BoardStatus(2L, 1L, "To do", -1)).getField());
     }
 
     @Test

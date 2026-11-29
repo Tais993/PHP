@@ -1,9 +1,11 @@
 package nl.tijsbeek.entities;
 
+import nl.tijsbeek.exceptions.DomainValidationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -15,23 +17,27 @@ class BoardTest {
     @MethodSource("invalidTitles")
     void invalidTitleIsRejectedOnConstructionAndRename(String title) {
         // Construction checks
-        assertThrows(IllegalArgumentException.class, () -> new Board(null, title, ""));
+        assertEquals("title", assertThrows(DomainValidationException.class,
+                () -> new Board(null, title, "")).getField());
 
         // Modify existing board
         String originalTitle = "x".repeat(Board.MAX_TITLE_LENGTH);
         Board board = new Board(null, originalTitle, "");
-        assertThrows(IllegalArgumentException.class, () -> board.changeTitle(title));
+        assertEquals("title", assertThrows(DomainValidationException.class,
+                () -> board.changeTitle(title)).getField());
         assertEquals(originalTitle, board.getTitle());
     }
 
     @Test
     void descriptionIsRequiredOnConstructionAndUpdate() {
         // Construction checks
-        assertThrows(NullPointerException.class, () -> new Board(null, "Inbox", null));
+        assertEquals("description", assertThrows(DomainValidationException.class,
+                () -> new Board(null, "Inbox", null)).getField());
 
         // Modify existing board
         Board board = new Board(null, "Inbox", "");
-        assertThrows(NullPointerException.class, () -> board.setDescription(null));
+        assertEquals("description", assertThrows(DomainValidationException.class,
+                () -> board.setDescription(null)).getField());
         assertEquals("", board.getDescription());
     }
 
@@ -44,10 +50,18 @@ class BoardTest {
         assertEquals(List.of(linkedStatus, newStatus),
                 new Board(1L, "Inbox", "", List.of(linkedStatus, newStatus)).getStatuses());
         List<BoardStatus> linkedStatuses = List.of(linkedStatus);
-        assertThrows(IllegalArgumentException.class,
-                () -> new Board(2L, "Inbox", "", linkedStatuses));
-        assertThrows(IllegalArgumentException.class,
-                () -> new Board(null, "Inbox", "", linkedStatuses));
+        assertEquals("statuses", assertThrows(DomainValidationException.class,
+                () -> new Board(2L, "Inbox", "", linkedStatuses)).getField());
+        assertEquals("statuses", assertThrows(DomainValidationException.class,
+                () -> new Board(null, "Inbox", "", linkedStatuses)).getField());
+    }
+
+    @Test
+    void statusesMustBePresentAndContainNoNullElements() {
+        assertEquals("statuses", assertThrows(DomainValidationException.class,
+                () -> new Board(null, "Inbox", "", null)).getField());
+        assertEquals("statuses", assertThrows(DomainValidationException.class,
+                () -> new Board(null, "Inbox", "", Collections.singletonList(null))).getField());
     }
 
     private static Stream<String> invalidTitles() {

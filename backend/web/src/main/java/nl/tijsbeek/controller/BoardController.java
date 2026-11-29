@@ -3,6 +3,7 @@ package nl.tijsbeek.controller;
 import nl.tijsbeek.dto.request.CreateBoardRequest;
 import nl.tijsbeek.dto.request.ReorderBoardStatusesRequest;
 import nl.tijsbeek.dto.request.ReorderBoardViewsRequest;
+import nl.tijsbeek.dto.request.UpdateBoardRequest;
 import nl.tijsbeek.dto.response.BoardResponse;
 import nl.tijsbeek.dto.response.BoardViewResponse;
 import nl.tijsbeek.dto.response.StatusResponse;
@@ -55,6 +56,13 @@ public class BoardController {
         return boardService.getBoard(id)
                 .map(BoardResponse::fromDomain)
                 .orElseThrow(() -> new BoardNotFoundException(id));
+    }
+
+    @PatchMapping("/{id}")
+    @ResponseStatus(HttpStatus.OK)
+    public BoardResponse update(@PathVariable final long id, @RequestBody UpdateBoardRequest request) {
+        return BoardResponse.fromDomain(boardService.updateBoard(
+                id, request.titleToFieldUpdate(), request.descriptionToFieldUpdate()));
     }
 
     @GetMapping("/{boardId}/tasks")

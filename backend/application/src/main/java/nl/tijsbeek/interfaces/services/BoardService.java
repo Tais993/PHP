@@ -18,5 +18,8 @@ public interface BoardService {
     List<Board> getAllBoards();
 
     @Transactional
+    Board updateBoard(long id, FieldUpdate<String> title, FieldUpdate<String> description);
+
+    @Transactional
     void deleteBoard(long id);
 }

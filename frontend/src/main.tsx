@@ -10,6 +10,7 @@ import TopBar from './components/layout/TopBar.tsx'
 import Prototype from './prototype/Prototype.tsx'
 import {BoardsProvider} from "./providers/BoardsProvider.tsx"
 import BoardPage from "./BoardPage.tsx";
+import BoardSettingsPage from './BoardSettingsPage.tsx';
 
 function AppLayout() {
     return (
@@ -42,6 +43,7 @@ createRoot(document.getElementById('root')!).render(
                            }>
                         {/*For now this routes to the first board, but in the future an unrelated index page will be added*/}
                         <Route index element={<Navigate to="/boards/1" replace />} />
+                        <Route path="boards/:boardId/settings" element={<BoardSettingsPage/>}/>
                         <Route path="boards/:boardId" element={<BoardPage/>}>
                             <Route path="tasks/:taskId"/>
                             <Route path="views/:boardViewId">

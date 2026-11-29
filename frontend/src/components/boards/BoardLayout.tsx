@@ -1,6 +1,6 @@
 import {useContext} from 'react';
-import {Alert, Box, Group, ScrollArea, Text, Title} from '@mantine/core';
-import {useLocation, useNavigate} from 'react-router';
+import {Alert, Box, Button, Group, ScrollArea, Text, Title} from '@mantine/core';
+import {Link, useLocation, useNavigate} from 'react-router';
 import {BoardsContext} from '../../providers/BoardsContext.ts';
 import {TasksContext} from '../../providers/TasksContext.ts';
 import AddTaskButton from '../buttons/AddTaskButton.tsx';
@@ -44,7 +44,7 @@ export default function BoardLayout({ boardId, boardPath, taskId }: Readonly<Boa
         reorderStatuses, statusOrderPending, statusOrderError,
     } = tasksContext;
     const { selectedView, settingsStatus, saveFilterRules, saveSorting, reloadViewSettings } = boardViewsContext;
-    const boardTitle = boardsContext.boards.find(board => board.id === selectedView?.boardId)?.title;
+    const board = boardsContext.boards.find(board => board.id === boardId);
     const taskCount = tasks && Object.values(tasks.groups).reduce((count, group) => count + group.items.length, 0);
 
     const {
@@ -89,14 +89,21 @@ export default function BoardLayout({ boardId, boardPath, taskId }: Readonly<Boa
                         <Title order={1} size="h2" data-cy="view-heading">{selectedView?.name}</Title>
                         {taskCount !== null && (
                             <Text size="sm" c="dimmed" mt={4}>
-                                {taskCount} {taskCount === 1 ? 'task' : 'tasks'}{boardTitle && ` in ${boardTitle}`}
+                                {taskCount} {taskCount === 1 ? 'task' : 'tasks'}{board && ` in ${board.title}`}
                             </Text>
                         )}
                     </Box>
-                    <AddTaskButton
-                        label="New task"
-                        dataCy={{trigger: 'add-task', title: 'task-title', submit: 'create-task'}}
-                    />
+                    <Group gap="sm">
+                        {board && (
+                            <Button variant="default" component={Link} to={`/boards/${board.id}/settings`}>
+                                Board settings
+                            </Button>
+                        )}
+                        <AddTaskButton
+                            label="New task"
+                            dataCy={{trigger: 'add-task', title: 'task-title', submit: 'create-task'}}
+                        />
+                    </Group>
                 </Group>
 
                 {selectedView && (

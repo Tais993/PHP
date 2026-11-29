@@ -1,7 +1,7 @@
-import {type ReactNode, useCallback, useMemo} from 'react';
+import {type ReactNode, useCallback, useMemo, useRef} from 'react';
 import type {BoardData} from "../components/types/BoardData.ts";
 import {request} from '../api/request.ts';
-import {BoardsContext, type NewBoard} from './BoardsContext.ts';
+import {type BoardChanges, BoardsContext, type NewBoard} from './BoardsContext.ts';
 import {useAsyncResource} from './useAsyncResource.ts';
 
 export function BoardsProvider({children}: { readonly children: ReactNode }) {
@@ -10,6 +10,7 @@ export function BoardsProvider({children}: { readonly children: ReactNode }) {
         return response.json();
     }, []);
     const {data, loading, error, updateData} = useAsyncResource('boards', loadBoards, 'Could not load boards');
+    const pendingBoardSaves = useRef(new Set<number>());
 
     const createBoard = useCallback(async (input: NewBoard): Promise<void> => {
         // Prevent the initial load from overwriting a newly created board.
@@ -47,8 +48,33 @@ export function BoardsProvider({children}: { readonly children: ReactNode }) {
         );
     }, [loading, error, updateData]);
 
-    const value = useMemo(() => ({boards: data ?? [], loading, error, createBoard}),
-        [data, loading, error, createBoard]);
+    const updateBoard = useCallback(async (boardId: number, changes: BoardChanges): Promise<void> => {
+        const pending = pendingBoardSaves.current;
+        if (pending.has(boardId)) {
+            throw new Error('Board settings are already being saved.');
+        }
+
+        pending.add(boardId);
+        try {
+            const response = await request(`/boards/${boardId}`, {
+                method: 'PATCH',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(changes),
+                signal: AbortSignal.timeout(15_000),
+            }, {
+                fallbackMessage: 'Could not save board settings.',
+                notFoundMessage: 'Board not found.',
+                parseProblemDetail: true,
+            });
+            const savedBoard: BoardData = await response.json();
+            updateData(current => current.map(board => board.id === savedBoard.id ? savedBoard : board));
+        } finally {
+            pending.delete(boardId);
+        }
+    }, [updateData]);
+
+    const value = useMemo(() => ({boards: data ?? [], loading, error, createBoard, updateBoard}),
+        [data, loading, error, createBoard, updateBoard]);
 
     return (
         <BoardsContext.Provider value={value}>

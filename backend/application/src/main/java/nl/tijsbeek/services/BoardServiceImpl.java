@@ -1,10 +1,12 @@
 package nl.tijsbeek.services;
 
 import nl.tijsbeek.entities.Board;
+import nl.tijsbeek.exceptions.BoardNotFoundException;
 import nl.tijsbeek.interfaces.repositories.BoardRepository;
 import nl.tijsbeek.interfaces.services.BoardService;
 import nl.tijsbeek.interfaces.services.BoardStatusService;
 import nl.tijsbeek.interfaces.services.BoardViewService;
+import nl.tijsbeek.interfaces.services.FieldUpdate;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -44,6 +46,21 @@ public class BoardServiceImpl implements BoardService {
     @Override
     public List<Board> getAllBoards() {
         return boardRepository.findAll();
+    }
+
+    @Override
+    public Board updateBoard(long id, FieldUpdate<String> title, FieldUpdate<String> description) {
+        Board board = boardRepository.findById(id)
+                .orElseThrow(() -> new BoardNotFoundException(id));
+
+        if (title.supplied()) {
+            board.changeTitle(title.value());
+        }
+        if (description.supplied()) {
+            board.setDescription(description.value());
+        }
+
+        return boardRepository.save(board);
     }
 
     @Override

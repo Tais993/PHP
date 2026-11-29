@@ -4,9 +4,13 @@ package nl.tijsbeek.integration.controller;
 import nl.tijsbeek.dto.request.CreateBoardRequest;
 import nl.tijsbeek.dto.request.CreateTaskRequest;
 import nl.tijsbeek.dto.response.BoardResponse;
+import nl.tijsbeek.entities.Board;
 import nl.tijsbeek.integration.fixtures.IntegrationTestBase;
 import nl.tijsbeek.testing.annotations.IntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
@@ -16,6 +20,8 @@ import org.springframework.test.context.TestConstructor;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
+
+import java.util.stream.Stream;
 
 import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -45,6 +51,97 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
     public void getFakeBoard_ReturnsNotFound() throws Exception {
         // Act & Assert
         expectProblem(mockMvc.perform(get("/boards/{id}", 0L)), HttpStatus.NOT_FOUND);
+    }
+
+    @ParameterizedTest
+    @MethodSource("validBoardUpdates")
+    void updateBoard_ValidPatch_ReturnsAndPersistsBoard(String body, String title, String description)
+            throws Exception {
+        long boardId = createBoard("Original title", "Original description");
+
+        mockMvc.perform(patch("/boards/{id}", boardId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(boardId))
+                .andExpect(jsonPath("$.title").value(title))
+                .andExpect(jsonPath("$.description").value(description));
+
+        mockMvc.perform(get("/boards/{id}", boardId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value(title))
+                .andExpect(jsonPath("$.description").value(description));
+    }
+
+    private static Stream<Arguments> validBoardUpdates() {
+        return Stream.of(
+                Arguments.of("""
+                        {"title": "New title", "description": "New description"}
+                        """, "New title", "New description"),
+                Arguments.of("""
+                        {"title": "New title"}
+                        """, "New title", "Original description"),
+                Arguments.of("""
+                        {"description": ""}
+                        """, "Original title", ""),
+                Arguments.of("{}", "Original title", "Original description")
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidBoardUpdates")
+    void updateBoard_InvalidPatch_ReturnsBadRequestAndKeepsBoard(String body, String field, String detail)
+            throws Exception {
+        long boardId = createBoard("Original title", "Original description");
+
+        expectProblem(mockMvc.perform(patch("/boards/{id}", boardId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)), HttpStatus.BAD_REQUEST)
+                .andExpect(jsonPath("$.field").value(field))
+                .andExpect(jsonPath("$.detail").value(detail));
+
+        mockMvc.perform(get("/boards/{id}", boardId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Original title"))
+                .andExpect(jsonPath("$.description").value("Original description"));
+    }
+
+    private static Stream<Arguments> invalidBoardUpdates() {
+        return Stream.of(
+                Arguments.of("""
+                        {"title": " "}
+                        """, "title", "Board title is required"),
+                Arguments.of("""
+                        {"title": null}
+                        """, "title", "Board title is required"),
+                Arguments.of("""
+                                {"title": "%s"}
+                                """.formatted("x".repeat(Board.MAX_TITLE_LENGTH + 1)),
+                        "title", "Board title cannot exceed " + Board.MAX_TITLE_LENGTH + " characters"),
+                Arguments.of("""
+                        {"title": "New title", "description": null}
+                        """, "description", "Board description is required")
+        );
+    }
+
+    @Test
+    void updateBoard_UnknownId_ReturnsNotFound() throws Exception {
+        expectProblem(mockMvc.perform(patch("/boards/{id}", 0L)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"title": "New title"}
+                        """)), HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void createBoard_InvalidDetails_ReturnsBadRequest() throws Exception {
+        expectProblem(mockMvc.perform(post("/boards")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"title": "New board", "description": null}
+                        """)), HttpStatus.BAD_REQUEST)
+                .andExpect(jsonPath("$.field").value("description"))
+                .andExpect(jsonPath("$.detail").value("Board description is required"));
     }
 
     @Test

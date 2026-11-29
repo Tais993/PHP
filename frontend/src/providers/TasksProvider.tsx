@@ -73,7 +73,7 @@ export function TasksProvider({
                 title,
                 boardId,
             }),
-        }, {fallbackMessage: 'Could not create task'});
+        }, {fallbackMessage: 'Could not create task', parseProblemDetail: true});
 
         // Reload groups and task ordering from the selected view after saving.
         setReloadCount(current => current + 1);

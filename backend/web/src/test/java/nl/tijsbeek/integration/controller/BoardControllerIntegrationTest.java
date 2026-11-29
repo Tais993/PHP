@@ -48,6 +48,18 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void createBoard_BlankTitle_ReturnsFieldError() throws Exception {
+        expectProblem(mockMvc.perform(post("/boards")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":" ", "description":""}
+                                """)),
+                HttpStatus.BAD_REQUEST)
+                .andExpect(jsonPath("$.field").value("title"))
+                .andExpect(jsonPath("$.detail").value("Board title is required"));
+    }
+
+    @Test
     public void createBoard_ThenDeleteBoard_GetReturnsNotFound() throws Exception {
         // Arrange
         CreateBoardRequest request = new CreateBoardRequest(

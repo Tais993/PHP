@@ -5,6 +5,7 @@ import nl.tijsbeek.testing.annotations.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestConstructor;
@@ -74,17 +75,23 @@ class ViewControllerFilterRulesIntegrationTest extends IntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest());
-        expectInvalidFilterRules(mockMvc.perform(put("/views/{id}/filter-rules", viewId)
+        expectProblem(mockMvc.perform(put("/views/{id}/filter-rules", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"filterRules":[{"field":"TITLE","operator":"IN","values":["Task"]}]}
-                                """)));
-        mockMvc.perform(put("/views/{id}/filter-rules", viewId)
+                                {"filterRules":[
+                                    {"field":"TITLE","operator":"CONTAINS","values":["Task"]},
+                                    {"field":"TITLE","operator":"IN","values":["Task"]}
+                                ]}
+                                """)),
+                HttpStatus.BAD_REQUEST)
+                .andExpect(jsonPath("$.field").value("filterRules[1].operator"));
+        expectProblem(mockMvc.perform(put("/views/{id}/filter-rules", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"filterRules":[{"operator":"CONTAINS","values":["Task"]}]}
-                                """))
-                .andExpect(status().isBadRequest());
+                                """)),
+                HttpStatus.BAD_REQUEST)
+                .andExpect(jsonPath("$.field").value("filterRules[0].field"));
     }
 
     @Test

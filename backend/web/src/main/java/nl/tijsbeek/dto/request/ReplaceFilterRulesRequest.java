@@ -1,7 +1,9 @@
 package nl.tijsbeek.dto.request;
 
 import nl.tijsbeek.entities.FilterRule;
+import nl.tijsbeek.exceptions.DomainValidationException;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -13,6 +15,18 @@ public record ReplaceFilterRulesRequest(List<FilterRuleRequest> filterRules) {
     }
 
     public List<FilterRule> toDomain() {
-        return filterRules.stream().map(FilterRuleRequest::toDomain).toList();
+        List<FilterRule> rules = new ArrayList<>(filterRules.size());
+
+        // This is used to clarify which filter does not meet validation
+        for (int i = 0; i < filterRules.size(); i++) {
+            try {
+                rules.add(filterRules.get(i).toDomain());
+            } catch (DomainValidationException exception) {
+                throw new DomainValidationException(
+                        "filterRules[" + i + "]." + exception.getField(), exception.getMessage(), exception);
+            }
+        }
+
+        return List.copyOf(rules);
     }
 }

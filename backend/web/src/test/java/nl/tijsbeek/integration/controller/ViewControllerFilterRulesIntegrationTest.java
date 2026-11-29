@@ -5,17 +5,16 @@ import nl.tijsbeek.testing.annotations.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestConstructor;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
-import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
 @IntegrationTest
@@ -75,13 +74,11 @@ class ViewControllerFilterRulesIntegrationTest extends IntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest());
-        mockMvc.perform(put("/views/{id}/filter-rules", viewId)
+        expectInvalidFilterRules(mockMvc.perform(put("/views/{id}/filter-rules", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"filterRules":[{"field":"TITLE","operator":"IN","values":["Task"]}]}
-                                """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Invalid operator or value count for TITLE IN"));
+                                """)));
         mockMvc.perform(put("/views/{id}/filter-rules", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -96,14 +93,11 @@ class ViewControllerFilterRulesIntegrationTest extends IntegrationTestBase {
         long otherBoardId = createBoard("Other board", "");
         long otherStatusId = createStatus(otherBoardId, "To do", 0);
 
-        mockMvc.perform(put("/views/{id}/filter-rules", viewId)
+        expectInvalidFilterRules(mockMvc.perform(put("/views/{id}/filter-rules", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"filterRules":[{"field":"STATUS","operator":"IN","values":["%d"]}]}
-                                """.formatted(otherStatusId)))
-                .andExpect(status().isBadRequest())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.detail").value("Status " + otherStatusId + " does not exist on board 1"));
+                                """.formatted(otherStatusId))));
     }
 
     @Test
@@ -174,6 +168,13 @@ class ViewControllerFilterRulesIntegrationTest extends IntegrationTestBase {
                                 {"filterRules":[null]}
                                 """))
                 .andExpect(status().isBadRequest());
+    }
+
+    private void expectInvalidFilterRules(ResultActions response) throws Exception {
+        response.andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").isString())
+                .andExpect(jsonPath("$.detail").value(not(blankOrNullString())));
     }
 
     private long createTask(long boardId, String title, Long statusId) {

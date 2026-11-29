@@ -1,17 +1,31 @@
-import { useContext } from 'react';
-import { Alert, Box, Group, ScrollArea, Text, Title } from '@mantine/core';
-import { BoardsContext } from '../../providers/BoardsContext.ts';
-import { TasksContext } from '../../providers/TasksContext.ts';
+import {useContext} from 'react';
+import {Alert, Box, Group, ScrollArea, Text, Title} from '@mantine/core';
+import {useLocation, useNavigate} from 'react-router';
+import {BoardsContext} from '../../providers/BoardsContext.ts';
+import {TasksContext} from '../../providers/TasksContext.ts';
 import AddTaskButton from '../buttons/AddTaskButton.tsx';
-import { BoardViewsContext } from '../../providers/BoardViewsContext.ts';
+import TaskDetailPanel from '../TaskDetailPanel.tsx';
+import {BoardViewsContext} from '../../providers/BoardViewsContext.ts';
 import BoardColumn from './BoardColumn.tsx';
 import BoardTopBar from './BoardTopBar.tsx';
-import { useBoardDragAndDrop } from '../../hooks/useBoardDragAndDrop.ts';
+import BoardViewControls from './BoardViewControls.tsx';
+import {useBoardDragAndDrop} from '../../hooks/useBoardDragAndDrop.ts';
+import {useHorizontalReordering} from '../../hooks/useHorizontalReordering.ts';
 
-export default function BoardLayout() {
+const statusDragType = 'application/x-board-status-id';
+
+type BoardLayoutProps = {
+    boardId: number;
+    boardPath: string;
+    taskId?: number;
+};
+
+export default function BoardLayout({ boardId, boardPath, taskId }: Readonly<BoardLayoutProps>) {
     const boardsContext = useContext(BoardsContext);
     const boardViewsContext = useContext(BoardViewsContext);
     const tasksContext = useContext(TasksContext);
+    const navigate = useNavigate();
+    const { state } = useLocation();
 
     if (!boardsContext) {
         throw new Error('TopBar must be inside BoardsProvider');
@@ -25,8 +39,13 @@ export default function BoardLayout() {
         throw new Error('TopBar must be inside BoardViewsProvider');
     }
 
-    const { tasks, loading: tasksLoading, error: tasksError, moveTask } = tasksContext;
-    const { selectedView } = boardViewsContext;
+    const {
+        tasks, loading: tasksLoading, error: tasksError, moveTask,
+        reorderStatuses, statusOrderPending, statusOrderError,
+    } = tasksContext;
+    const { selectedView, settingsStatus, saveFilterRules, saveSorting, reloadViewSettings } = boardViewsContext;
+    const boardTitle = boardsContext.boards.find(board => board.id === selectedView?.boardId)?.title;
+    const taskCount = tasks && Object.values(tasks.groups).reduce((count, group) => count + group.items.length, 0);
 
     const {
         draggedTaskId,
@@ -42,6 +61,22 @@ export default function BoardLayout() {
         moveTask,
     });
 
+    const statusIds = displayedGroups.flatMap(({id}) => id === null ? [] : [id]);
+    const canReorderStatuses = statusIds.length > 1 && !tasksLoading && !tasksError && !statusOrderPending;
+    const statusDrag = useHorizontalReordering(statusIds, statusDragType, reorderStatuses, !canReorderStatuses);
+
+    function openTask(id: number) {
+        void navigate(`${boardPath}/tasks/${id}`, { state: { taskOpenedFrom: boardPath } });
+    }
+
+    function closeTask() {
+        if (state?.taskOpenedFrom === boardPath) {
+            void navigate(-1);
+        } else {
+            void navigate(boardPath, { replace: true });
+        }
+    }
+
     return (
         <>
             <header>
@@ -50,12 +85,44 @@ export default function BoardLayout() {
 
             <Box aria-label="Tasks" p="lg">
                 <Group justify="space-between" my="lg">
-                    <Title order={1} size="h2">{selectedView?.name}</Title>
-                    <AddTaskButton label="New task" />
+                    <Box>
+                        <Title order={1} size="h2" data-cy="view-heading">{selectedView?.name}</Title>
+                        {taskCount !== null && (
+                            <Text size="sm" c="dimmed" mt={4}>
+                                {taskCount} {taskCount === 1 ? 'task' : 'tasks'}{boardTitle && ` in ${boardTitle}`}
+                            </Text>
+                        )}
+                    </Box>
+                    <AddTaskButton
+                        label="New task"
+                        dataCy={{trigger: 'add-task', title: 'task-title', submit: 'create-task'}}
+                    />
                 </Group>
+
+                {selectedView && (
+                    <BoardViewControls
+                        key={selectedView.id}
+                        settingsStatus={settingsStatus}
+                        onReload={() => reloadViewSettings(selectedView.id)}
+                        filter={{
+                            rules: selectedView.filterRules,
+                            groups: tasks?.groups,
+                            onSave: rules => saveFilterRules(selectedView.id, rules),
+                        }}
+                        sort={{
+                            sorting: selectedView,
+                            onSave: sorting => saveSorting(selectedView.id, sorting),
+                        }}
+                    />
+                )}
 
                 {tasksLoading && <Text c="dimmed" role="status">Loading tasks...</Text>}
                 {tasksError && <Alert color="red" role="alert">{tasksError}</Alert>}
+                {statusOrderPending && <Text c="dimmed" role="status">Saving status column order...</Text>}
+                {statusOrderError && <Alert color="red" role="alert">{statusOrderError}</Alert>}
+                {taskCount === 0 && Boolean(selectedView?.filterRules.length) && (
+                    <Text c="dimmed" role="status" mb="sm">No tasks match these filters.</Text>
+                )}
 
                 <ScrollArea type="auto" offsetScrollbars>
                     <Box style={{ display: 'flex', alignItems: 'stretch', gap: 16 }}>
@@ -63,6 +130,8 @@ export default function BoardLayout() {
                             <BoardColumn
                                 key={group.id ?? 'unassigned'}
                                 group={group}
+                                canReorderStatuses={canReorderStatuses}
+                                statusDrag={statusDrag}
                                 draggedTaskId={draggedTaskId}
                                 onDragEnter={handleDragEnter}
                                 onDragOver={handleDragOver}
@@ -70,11 +139,14 @@ export default function BoardLayout() {
                                 onDrop={handleDrop}
                                 onTaskDragStart={handleTaskDragStart}
                                 onTaskDragEnd={handleTaskDragEnd}
+                                onOpenTask={openTask}
                             />
                         ))}
                     </Box>
                 </ScrollArea>
             </Box>
+
+            <TaskDetailPanel boardId={boardId} taskId={taskId} onClose={closeTask} />
         </>
     );
 }

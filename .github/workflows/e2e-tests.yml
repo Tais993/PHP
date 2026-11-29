@@ -1,0 +1,120 @@
+name: E2E Tests
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  cypress:
+    name: Cypress E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '27'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: |
+          npm ci
+          npx --no-install cypress install
+
+      - name: Prepare backend and JaCoCo agent
+        working-directory: backend
+        run: ./gradlew :web:prepareE2eBackend
+
+      - name: Run Cypress against the local stack
+        shell: bash
+        env:
+          VITE_COVERAGE: 'true'
+          FRONTEND_ORIGINS: http://localhost:5173
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5434/homepage
+          SPRING_DATASOURCE_USERNAME: homepage
+          SPRING_DATASOURCE_PASSWORD: homepage
+        run: |
+          docker compose -f ../compose.dev.yaml up -d --wait
+          java -javaagent:../backend/web/build/e2e/jacocoagent.jar=destfile=../backend/build/jacoco/e2e.exec,append=false,includes=nl.tijsbeek.* \
+            -jar ../backend/web/build/e2e/application.jar > "$RUNNER_TEMP/backend.log" 2>&1 &
+          backend_pid=$!
+          npm run dev > "$RUNNER_TEMP/frontend.log" 2>&1 &
+          frontend_pid=$!
+          trap 'kill "$backend_pid" "$frontend_pid" 2>/dev/null || true' EXIT
+
+          curl --fail --silent --show-error --retry 100 --retry-connrefused --retry-delay 3 --max-time 5 \
+            --output /dev/null http://localhost:8080/api/boards
+          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 --max-time 5 \
+            --output /dev/null http://localhost:5173/
+
+          npx --no-install cypress run --e2e
+
+          # JaCoCo writes execution data when the application JVM shuts down.
+          kill -TERM "$backend_pid"
+          wait "$backend_pid" || true
+          test -s ../backend/build/jacoco/e2e.exec
+          grep -Eq '^DA:[0-9]+,[1-9]' coverage/lcov.info
+          sed -i 's|^SF:src/|SF:frontend/src/|' coverage/lcov.info
+
+      - name: Generate backend E2E coverage report
+        working-directory: backend
+        run: |
+          ./gradlew jacocoAggregateE2eReport
+          test -s build/reports/jacoco/e2e/report.xml
+
+      - name: Upload frontend E2E coverage artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: e2e-frontend-coverage
+          path: frontend/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload backend E2E coverage artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: e2e-backend-coverage
+          path: backend/build/reports/jacoco/e2e/report.xml
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload E2E coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5
+        with:
+          files: ./frontend/coverage/lcov.info,./backend/build/reports/jacoco/e2e/report.xml
+          disable_search: true
+          flags: e2e
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: true
+
+      - name: Upload E2E failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: cypress-failure-diagnostics
+          path: |
+            ${{ runner.temp }}/backend.log
+            ${{ runner.temp }}/frontend.log
+            frontend/cypress/screenshots

@@ -1,14 +1,20 @@
 import {Button, Divider, Group, ScrollArea} from "@mantine/core";
-import {useContext} from "react";
+import {type DragEvent, useContext, useState} from "react";
 import {BoardsContext} from "../../providers/BoardsContext.ts";
 import {BoardViewsContext} from "../../providers/BoardViewsContext.ts";
 import {TasksContext} from "../../providers/TasksContext.ts";
 import {Link} from "react-router";
+import AddViewButton from "../buttons/AddViewButton.tsx";
+import ViewOptionsPopover from "./ViewOptionsPopover.tsx";
+import {useHorizontalReordering} from "../../hooks/useHorizontalReordering.ts";
+
+const viewDragType = 'application/x-board-view-id';
 
 export default function BoardTopBar() {
     const boardsContext = useContext(BoardsContext);
     const boardViewsContext = useContext(BoardViewsContext);
     const tasksContext = useContext(TasksContext);
+    const [dropError, setDropError] = useState<{ boardId: number; message: string } | null>(null);
 
     if (!boardsContext) {
         throw new Error('TopBar must be inside BoardsProvider');
@@ -24,13 +30,30 @@ export default function BoardTopBar() {
 
     const {boards, loading: boardsLoading, error: boardsError} = boardsContext;
     
-    const {boardViews, loading: boardViewsLoading, error: boardViewsError
+    const {
+        boardViews,
+        loading: boardViewsLoading,
+        error: boardViewsError,
+        renameView,
+        reorderViews,
+        duplicateView,
+        viewMutationStatus,
+        refreshBoardViews,
     } = boardViewsContext;
 
+    const canReorder = boardViews.length > 1 && !boardViewsLoading && !boardViewsError
+        && !viewMutationStatus.pending && !viewMutationStatus.needsRefresh;
+    const drag = useHorizontalReordering(boardViews.map(({id}) => id), viewDragType, reorderViews, !canReorder);
 
+    async function dropView(event: DragEvent<HTMLElement>, viewId: number, boardId: number) {
+        try {
+            await drag.drop(event, viewId);
+        } catch (error) {
+            setDropError({boardId, message: error instanceof Error ? error.message : 'Could not reorder board views.'});
+        }
+    }
 
-    return <>
-
+    return (
         <ScrollArea type="auto">
             <Group
                 h={55}
@@ -46,6 +69,7 @@ export default function BoardTopBar() {
                     {boards.map(board => (
                         <Button
                             key={board.id}
+                            data-cy="board-link"
                             variant="subtle"
                             color="gray"
                             component={Link}
@@ -61,33 +85,70 @@ export default function BoardTopBar() {
                 <Group>
                     {boardViewsLoading && <span>Loading boards...</span>}
                     {boardViewsError && <span>{boardViewsError}</span>}
+                    {(viewMutationStatus.error || (dropError?.boardId === boardViews[0]?.boardId && dropError?.message)) && (
+                        <span role="alert">{viewMutationStatus.error ?? dropError?.message}</span>
+                    )}
+                    {viewMutationStatus.needsRefresh && (
+                        <Button
+                            variant="default"
+                            loading={viewMutationStatus.pending}
+                            disabled={viewMutationStatus.pending}
+                            onClick={() => void refreshBoardViews()}
+                        >
+                            Refresh view list
+                        </Button>
+                    )}
 
                     {boardViews.map(boardView => (
-                        <Button
+                        <Group
                             key={boardView.id}
-                            variant="subtle"
-                            color="gray"
-                            component={Link}
-                            to={`/boards/${boardView.boardId}/views/${boardView.id}`}
+                            data-cy="view-tab"
+                            gap={0}
+                            wrap="nowrap"
+                            onDragOver={event => drag.dragOver(event, boardView.id)}
+                            onDragLeave={event => drag.dragLeave(event, boardView.id)}
+                            onDrop={event => void dropView(event, boardView.id, boardView.boardId)}
+                            style={{
+                                opacity: drag.draggedId === boardView.id ? 0.5 : 1,
+                                boxShadow: drag.dropTarget?.id === boardView.id
+                                    ? `inset ${drag.dropTarget.side === 'before' ? '2px' : '-2px'} 0 var(--mantine-color-blue-6)`
+                                    : undefined,
+                            }}
                         >
-                            {boardView.name}
-                        </Button>
+                            <Button
+                                data-cy="view-link"
+                                variant="subtle"
+                                color="gray"
+                                component={Link}
+                                draggable={canReorder}
+                                onDragStart={event => {
+                                    setDropError(null);
+                                    drag.startDrag(event, boardView.id);
+                                }}
+                                onDragEnd={drag.endDrag}
+                                style={canReorder ? {cursor: 'grab', userSelect: 'none'} : undefined}
+                                to={`/boards/${boardView.boardId}/views/${boardView.id}`}
+                            >
+                                {boardView.name}
+                            </Button>
+                            <ViewOptionsPopover
+                                view={boardView}
+                                mutationStatus={viewMutationStatus}
+                                onSave={name => renameView(boardView.id, name)}
+                                onDuplicate={name => duplicateView(boardView.id, name)}
+                                onRefresh={refreshBoardViews}
+                            />
+                        </Group>
                     ))}
                 </Group>
 
                 <Divider orientation="vertical" my="sm"/>
 
-                <Button
-                    variant="subtle"
-                    color="gray"
-                    size="sm"
-                >
-                    + Add view
-                </Button>
+                <AddViewButton/>
             </Group>
 
             <Divider/>
 
         </ScrollArea>
-    </>
+    );
 }

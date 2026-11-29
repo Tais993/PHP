@@ -1,11 +1,15 @@
 package nl.tijsbeek.controller;
 
 import nl.tijsbeek.dto.request.CreateBoardRequest;
+import nl.tijsbeek.dto.request.ReorderBoardStatusesRequest;
+import nl.tijsbeek.dto.request.ReorderBoardViewsRequest;
 import nl.tijsbeek.dto.response.BoardResponse;
 import nl.tijsbeek.dto.response.BoardViewResponse;
+import nl.tijsbeek.dto.response.StatusResponse;
 import nl.tijsbeek.dto.response.TaskResponse;
 import nl.tijsbeek.exceptions.BoardNotFoundException;
 import nl.tijsbeek.interfaces.services.BoardService;
+import nl.tijsbeek.interfaces.services.BoardStatusService;
 import nl.tijsbeek.interfaces.services.BoardViewService;
 import nl.tijsbeek.interfaces.services.TaskService;
 import org.springframework.http.HttpStatus;
@@ -21,11 +25,13 @@ public class BoardController {
     private final BoardService boardService;
     private final TaskService taskService;
     private final BoardViewService boardViewService;
+    private final BoardStatusService boardStatusService;
 
-    public BoardController(BoardService boardService, TaskService taskService, BoardViewService boardViewService) {
+    public BoardController(BoardService boardService, TaskService taskService, BoardViewService boardViewService, BoardStatusService boardStatusService) {
         this.boardService = requireNonNull(boardService);
         this.taskService = taskService;
         this.boardViewService = boardViewService;
+        this.boardStatusService = boardStatusService;
     }
 
     @PostMapping
@@ -60,10 +66,39 @@ public class BoardController {
                 .toList();
     }
 
+    @GetMapping("/{boardId}/status")
+    @ResponseStatus(HttpStatus.OK)
+    public List<StatusResponse> receiveStatus(@PathVariable final long boardId) {
+        return boardStatusService.getAllByBoardId(boardId)
+                .stream()
+                .map(StatusResponse::fromDomain)
+                .toList();
+    }
+
+    @PutMapping("/{boardId}/status-order")
+    @ResponseStatus(HttpStatus.OK)
+    public List<StatusResponse> reorderStatuses(@PathVariable final long boardId,
+                                                @RequestBody ReorderBoardStatusesRequest request) {
+        return boardStatusService.reorderBoardStatuses(boardId, request.statusIds())
+                .stream()
+                .map(StatusResponse::fromDomain)
+                .toList();
+    }
+
     @GetMapping("/{boardId}/views")
     @ResponseStatus(HttpStatus.OK)
     public List<BoardViewResponse> receiveViews(@PathVariable final long boardId) {
         return boardViewService.getBoardViews(boardId)
+                .stream()
+                .map(BoardViewResponse::fromDomain)
+                .toList();
+    }
+
+    @PutMapping("/{boardId}/view-order")
+    @ResponseStatus(HttpStatus.OK)
+    public List<BoardViewResponse> reorderViews(@PathVariable final long boardId,
+                                                @RequestBody ReorderBoardViewsRequest request) {
+        return boardViewService.reorderBoardViews(boardId, request.viewIds())
                 .stream()
                 .map(BoardViewResponse::fromDomain)
                 .toList();

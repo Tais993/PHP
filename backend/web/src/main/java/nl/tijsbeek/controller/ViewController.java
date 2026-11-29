@@ -1,7 +1,10 @@
 package nl.tijsbeek.controller;
 
-import nl.tijsbeek.dto.response.BoardViewResponse;
+import nl.tijsbeek.dto.request.CreateBoardViewRequest;
 import nl.tijsbeek.dto.request.ReplaceFilterRulesRequest;
+import nl.tijsbeek.dto.request.UpdateBoardViewDetails;
+import nl.tijsbeek.dto.request.UpdateSortingView;
+import nl.tijsbeek.dto.response.BoardViewResponse;
 import nl.tijsbeek.dto.response.TaskViewResponse;
 import nl.tijsbeek.exceptions.BoardViewNotFoundException;
 import nl.tijsbeek.interfaces.services.BoardViewService;
@@ -30,12 +33,35 @@ public class ViewController {
                 .orElseThrow(() -> new BoardViewNotFoundException(viewId));
     }
 
+    @PostMapping
+    public @NonNull BoardViewResponse create(@RequestBody CreateBoardViewRequest request) {
+        return BoardViewResponse.fromDomain(boardViewService.createBoardView(request.toDomain()));
+    }
+
+    @PostMapping("/{viewId}/details")
+    public @NonNull BoardViewResponse update(@PathVariable final long viewId, @RequestBody UpdateBoardViewDetails details) {
+        return BoardViewResponse.fromDomain(boardViewService.updateBoardViewDetails(viewId, details.name()));
+    }
+
+    @PostMapping("/{viewId}/duplicate")
+    public @NonNull BoardViewResponse duplicate(@PathVariable final long viewId, @RequestBody String name) {
+        return BoardViewResponse.fromDomain(boardViewService.duplicateBoardView(viewId, name));
+    }
+
     @PutMapping("/{viewId}/filter-rules")
     public @NonNull BoardViewResponse replaceFilterRules(
             @PathVariable final long viewId,
             @RequestBody ReplaceFilterRulesRequest request
     ) {
         return BoardViewResponse.fromDomain(boardViewService.replaceFilterRules(viewId, request.toDomain()));
+    }
+
+    @PutMapping("/{viewId}/sorting")
+    public @NonNull BoardViewResponse updateSortingView(
+            @PathVariable final long viewId,
+            @RequestBody UpdateSortingView request
+    ) {
+        return BoardViewResponse.fromDomain(boardViewService.updateSortingOfBoardView(viewId, request.sortBy(), request.sortDirection()));
     }
 
     @GetMapping("/{viewId}/tasks")

@@ -14,6 +14,9 @@ public interface BoardViewService {
     List<BoardView> getBoardViews(final long boardId);
 
     @Transactional
+    List<BoardView> reorderBoardViews(long boardId, List<Long> viewIds);
+
+    @Transactional
     void deleteBoardView(final long boardViewId);
 
     @Transactional
@@ -21,6 +24,18 @@ public interface BoardViewService {
 
     @Transactional
     BoardView createBoardView(final BoardView boardView);
+
+    @Transactional
+    BoardView duplicateBoardView(long boardViewId, String boardName);
+
+    @Transactional
+    BoardView updateBoardView(BoardView boardView);
+
+    @Transactional
+    BoardView updateBoardViewDetails(long viewId, String name);
+
+    @Transactional
+    BoardView updateSortingOfBoardView(long viewId, BoardView.SortBy sortBy, BoardView.SortDirection sortDirection);
 
     @Transactional
     BoardView replaceFilterRules(long viewId, List<FilterRule> rules);

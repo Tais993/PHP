@@ -54,6 +54,15 @@ public class BoardViewRepositoryImpl implements BoardViewRepository {
     }
 
     @Override
+    @Transactional
+    public List<BoardView> saveAll(List<BoardView> views) {
+        List<BoardViewJPA> entities = views.stream()
+                .map(view -> BoardViewMapper.toJpa(view, entityManager.getReference(BoardJPA.class, view.getBoardId())))
+                .toList();
+        return jpaRepository.saveAll(entities).stream().map(BoardViewMapper::toDomain).toList();
+    }
+
+    @Override
     public void deleteById(long id) {
         jpaRepository.deleteById(id);
     }

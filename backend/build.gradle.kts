@@ -6,7 +6,7 @@ plugins {
 
     id("coverage-aggregation")
 
-    id("org.springframework.boot") version "4.1.2" apply false
+    id("org.springframework.boot") version "4.2.0" apply false
     id("io.spring.dependency-management") version "1.1.7" apply false
     id("org.asciidoctor.jvm.convert") version "4.0.5" apply false
 
@@ -37,7 +37,7 @@ subprojects {
 
     extensions.configure<DependencyManagementExtension> {
         imports {
-            mavenBom("org.springframework.boot:spring-boot-dependencies:4.1.2")
+            mavenBom("org.springframework.boot:spring-boot-dependencies:4.2.0")
             mavenBom("org.springdoc:springdoc-openapi-bom:3.2.0")
         }
     }
@@ -51,8 +51,19 @@ subprojects {
 
 sonar {
     properties {
+        val repositoryDir = rootProject.projectDir.parentFile
+        val frontendDir = repositoryDir.resolve("frontend")
+
         property("sonar.projectKey", "Tais993_PHP")
         property("sonar.organization", "tais993")
+        property("sonar.projectBaseDir", repositoryDir.absolutePath)
+        property("sonar.sources", frontendDir.resolve("src").absolutePath)
+        property("sonar.typescript.tsconfigPaths", frontendDir.resolve("tsconfig.app.json").absolutePath)
+        property(
+            "sonar.javascript.lcov.reportPaths",
+            listOf("coverage/lcov-unit.info", "coverage/lcov.info")
+                .joinToString(",") { frontendDir.resolve(it).absolutePath }
+        )
 
         property(
             "sonar.coverage.jacoco.xmlReportPaths",
@@ -63,6 +74,10 @@ sonar {
 
                 layout.buildDirectory.file(
                     "reports/jacoco/integration/report.xml"
+                ).get().asFile.absolutePath,
+
+                layout.buildDirectory.file(
+                    "reports/jacoco/e2e/report.xml"
                 ).get().asFile.absolutePath
             ).joinToString(",")
         )

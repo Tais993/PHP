@@ -1,17 +1,19 @@
 package nl.tijsbeek.config;
 
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.context.support.TestPropertySourceUtils;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
+import java.util.Arrays;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -39,19 +41,39 @@ class WebConfigTest {
         }
     }
 
-    @Test
-    void allowsJsonPreflightAndTrimsMultipleOrigins() throws Exception {
+    @ParameterizedTest
+    @CsvSource({
+            "POST, /api/boards",
+            "PUT, /api/views/1/sorting",
+            "PATCH, /api/tasks/1"
+    })
+    void allowsJsonPreflightAndTrimsMultipleOrigins(String method, String path) throws Exception {
         try (var context = context("https://frontend.example, https://preview.example ")) {
-            MockMvcBuilders.webAppContextSetup(context).build()
-                    .perform(options("/api/boards").contextPath("/api")
+            var response = MockMvcBuilders.webAppContextSetup(context).build()
+                    .perform(options(path).contextPath("/api")
                             .header("Origin", "https://preview.example")
-                            .header("Access-Control-Request-Method", "POST")
+                            .header("Access-Control-Request-Method", method)
                             .header("Access-Control-Request-Headers", "content-type"))
                     .andExpect(status().isOk())
                     .andExpect(header().string("Access-Control-Allow-Origin", "https://preview.example"))
-                    .andExpect(header().string("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE"))
-                    .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
+                    .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"))
+                    .andReturn().getResponse();
+
+            assertThat(response.getHeader("Access-Control-Allow-Methods"))
+                    .isNotNull()
+                    .satisfies(methods -> assertThat(headerTokens(methods)).contains(method));
+            assertThat(response.getHeader("Access-Control-Allow-Headers"))
+                    .isNotNull()
+                    .satisfies(headers -> assertThat(headerTokens(headers))
+                            .usingElementComparator(String.CASE_INSENSITIVE_ORDER)
+                            .contains("content-type"));
         }
+    }
+
+    private static List<String> headerTokens(String headerValue) {
+        return Arrays.stream(headerValue.split(","))
+                .map(String::trim)
+                .toList();
     }
 
     private AnnotationConfigWebApplicationContext context(String origins) {
@@ -73,6 +95,21 @@ class WebConfigTest {
         @GetMapping("/boards")
         String boards() {
             return "[]";
+        }
+
+        @PostMapping("/boards")
+        void createBoard() {
+            // Registers the route for the CORS preflight test.
+        }
+
+        @PutMapping("/views/{id}/sorting")
+        void updateSorting() {
+            // Registers the route for the CORS preflight test.
+        }
+
+        @PatchMapping("/tasks/{id}")
+        void updateTask() {
+            // Registers the route for the CORS preflight test.
         }
     }
 }

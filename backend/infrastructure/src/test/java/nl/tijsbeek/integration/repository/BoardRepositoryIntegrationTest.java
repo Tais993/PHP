@@ -179,23 +179,7 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void deleteBoard_ThenFindById_ReturnsEmptyOptional() {
-        // Arrange
-        Board savedBoard = boardRepository.save(
-                new Board(null, "BoardOne", "Board to delete")
-        );
-        int boardCountBeforeDelete = boardRepository.findAll().size();
-
-        // Act
-        boardRepository.deleteById(savedBoard.getId());
-
-        // Assert
-        assertThat(boardRepository.findById(savedBoard.getId())).isEmpty();
-        assertThat(boardRepository.findAll()).hasSize(boardCountBeforeDelete - 1);
-    }
-
-    @Test
-    void deleteBoardWithStatuses_RemovesAssociatedStatuses() {
+    void deleteBoardWithTasksAndStatuses_RemovesAssociatedTasksAndStatuses() {
         // Arrange
         Board savedBoard = boardRepository.save(
                 new Board(null, "BoardOne", "Board with statuses to delete", List.of(
@@ -207,6 +191,10 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
                 "SELECT COUNT(*) FROM board_status WHERE board_id = ?",
                 Long.class, savedBoard.getId()
         )).isEqualTo(2L);
+        jdbcTemplate.update("INSERT INTO task (board_id, title, description, status) VALUES (?, ?, ?, ?)",
+                savedBoard.getId(), "Assigned task", "", savedBoard.getStatuses().getFirst().getId());
+        jdbcTemplate.update("INSERT INTO task (board_id, title, description) VALUES (?, ?, ?)",
+                savedBoard.getId(), "Unassigned task", "");
 
         // Act
         boardRepository.deleteById(savedBoard.getId());
@@ -215,6 +203,10 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
         assertThat(boardRepository.findById(savedBoard.getId())).isEmpty();
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM board_status WHERE board_id = ?",
+                Long.class, savedBoard.getId()
+        )).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM task WHERE board_id = ?",
                 Long.class, savedBoard.getId()
         )).isZero();
     }
@@ -246,13 +238,13 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void saveBoard_WithNullTitle_ThrowsDataIntegrityViolationException() {
+    void insertBoard_WithNullTitle_ThrowsDataIntegrityViolationException() {
         // Arrange
-        Board board = new Board(null, null, "Board without a title");
         int boardCountBeforeSave = boardRepository.findAll().size();
 
         // Act & Assert
-        assertThatThrownBy(() -> boardRepository.save(board))
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO board (title, description) VALUES (?, ?)", null, "Board without a title"))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("title");
         assertThat(boardRepository.findAll()).hasSize(boardCountBeforeSave);

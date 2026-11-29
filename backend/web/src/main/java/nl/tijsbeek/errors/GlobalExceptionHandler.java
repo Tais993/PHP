@@ -27,6 +27,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return createProblem(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
+    @ExceptionHandler(DomainValidationException.class)
+    public ProblemDetail handleDomainValidation(DomainValidationException exception) {
+        ProblemDetail problem = createProblem(HttpStatus.BAD_REQUEST, exception.getMessage());
+        problem.setProperty("field", exception.getField());
+        return problem;
+    }
+
     private ProblemDetail createProblem(HttpStatus status, String detail) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setType(URI.create("about:blank"));

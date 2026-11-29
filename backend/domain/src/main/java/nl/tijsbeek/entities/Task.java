@@ -1,5 +1,7 @@
 package nl.tijsbeek.entities;
 
+import nl.tijsbeek.exceptions.DomainValidationException;
+
 import java.time.LocalDateTime;
 import java.util.Objects;
 
@@ -20,29 +22,43 @@ public class Task {
 
     public Task(Long id, Long boardId, String title, String description, LocalDateTime createdAt, LocalDateTime dueDate, BoardStatus status) {
         this.id = id;
-        this.boardId = Objects.requireNonNull(boardId, "Task board ID is required");
+        this.boardId = requireValidBoardId(boardId);
         this.title = requireValidTitle(title);
-        this.description = Objects.requireNonNull(description, "Task description is required");
+        this.description = requireValidDescription(description);
         this.createdAt = createdAt;
         this.dueDate = dueDate;
-        this.status = requireValidStatus(boardId, status);
+        this.status = requireValidStatus(boardId, status, "status");
     }
 
 
     private static String requireValidTitle(String title) {
         if (title == null || title.isBlank()) {
-            throw new IllegalArgumentException("Task title is required");
+            throw new DomainValidationException("title", "Task title is required");
         }
         if (title.length() > MAX_TITLE_LENGTH) {
-            throw new IllegalArgumentException(
+            throw new DomainValidationException("title",
                     "Task title cannot exceed " + MAX_TITLE_LENGTH + " characters");
         }
         return title;
     }
 
-    private static BoardStatus requireValidStatus(Long boardId, BoardStatus status) {
+    private static Long requireValidBoardId(Long boardId) {
+        if (boardId == null) {
+            throw new DomainValidationException("boardId", "Task board ID is required");
+        }
+        return boardId;
+    }
+
+    private static String requireValidDescription(String description) {
+        if (description == null) {
+            throw new DomainValidationException("description", "Task description is required");
+        }
+        return description;
+    }
+
+    private static BoardStatus requireValidStatus(Long boardId, BoardStatus status, String field) {
         if (status != null && !Objects.equals(boardId, status.getBoardId())) {
-            throw new IllegalArgumentException("Task status must belong to the task's board");
+            throw new DomainValidationException(field, "Task status must belong to the task's board");
         }
         return status;
     }
@@ -57,8 +73,7 @@ public class Task {
     }
 
     public void setBoardId(Long boardId) {
-        Objects.requireNonNull(boardId, "Task board ID is required");
-        requireValidStatus(boardId, status);
+        requireValidStatus(requireValidBoardId(boardId), status, "boardId");
         this.boardId = boardId;
     }
 
@@ -75,7 +90,7 @@ public class Task {
     }
 
     public void setDescription(String description) {
-        this.description = Objects.requireNonNull(description, "Task description is required");
+        this.description = requireValidDescription(description);
     }
 
     public LocalDateTime getCreatedAt() {
@@ -95,6 +110,6 @@ public class Task {
     }
 
     public void setStatus(BoardStatus status) {
-        this.status = requireValidStatus(boardId, status);
+        this.status = requireValidStatus(boardId, status, "status");
     }
 }

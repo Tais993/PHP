@@ -1,5 +1,7 @@
 package nl.tijsbeek.entities;
 
+import nl.tijsbeek.exceptions.DomainValidationException;
+
 public class BoardStatus {
     public static final int MAX_NAME_LENGTH = 255;
 
@@ -21,10 +23,10 @@ public class BoardStatus {
 
     private static String requireValidName(String name) {
         if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("Board status name is required");
+            throw new DomainValidationException("name", "Board status name is required");
         }
         if (name.length() > MAX_NAME_LENGTH) {
-            throw new IllegalArgumentException(
+            throw new DomainValidationException("name",
                     "Board status name cannot exceed " + MAX_NAME_LENGTH + " characters");
         }
         return name;
@@ -32,7 +34,7 @@ public class BoardStatus {
 
     private static int requireValidPosition(int position) {
         if (position < 0) {
-            throw new IllegalArgumentException("Board status position must be non-negative");
+            throw new DomainValidationException("position", "Board status position must be non-negative");
         }
         return position;
     }

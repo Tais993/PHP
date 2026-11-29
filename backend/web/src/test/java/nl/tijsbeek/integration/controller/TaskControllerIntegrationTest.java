@@ -343,6 +343,36 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void createTask_MissingDescription_ReturnsFieldError() throws Exception {
+        expectProblem(mockMvc.perform(post("/tasks")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"New task"}
+                                """)),
+                HttpStatus.BAD_REQUEST)
+                .andExpect(jsonPath("$.field").value("description"))
+                .andExpect(jsonPath("$.detail").value("Task description is required"));
+    }
+
+    @Test
+    void updateTask_NullDescription_ReturnsFieldErrorAndKeepsOriginalTask() throws Exception {
+        long taskId = createTask(1L, "Original title", "Original description", null);
+
+        expectProblem(mockMvc.perform(patch("/tasks/{id}", taskId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Updated title", "description":null}
+                                """)),
+                HttpStatus.BAD_REQUEST)
+                .andExpect(jsonPath("$.field").value("description"));
+
+        mockMvc.perform(get("/tasks/{id}", taskId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Original title"))
+                .andExpect(jsonPath("$.description").value("Original description"));
+    }
+
+    @Test
     void updateTaskStatus_ValidStatus_UpdatesAndReturnsTask() throws Exception {
         long todoStatusId = createStatus(1L, "todo", 0);
         long doneStatusId = createStatus(1L, "done", 1);

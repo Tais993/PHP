@@ -80,6 +80,33 @@ class BoardStatusControllerIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void createStatus_NegativePosition_ReturnsFieldError() throws Exception {
+        expectProblem(mockMvc.perform(post("/board-status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"boardId":1, "name":"To do", "position":-1}
+                                """)),
+                HttpStatus.BAD_REQUEST)
+                .andExpect(jsonPath("$.field").value("position"));
+    }
+
+    @Test
+    void updateStatus_BlankTitle_ReportsNameAndKeepsStoredValue() throws Exception {
+        long statusId = createStatus(1L, "To do", 2);
+
+        expectProblem(mockMvc.perform(patch("/board-status/{id}", statusId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":" "}
+                                """)),
+                HttpStatus.BAD_REQUEST)
+                .andExpect(jsonPath("$.field").value("name"))
+                .andExpect(jsonPath("$.detail").value("Board status name is required"));
+
+        expectStatus(statusId, 1L, "To do", 2);
+    }
+
+    @Test
     void updateStatus_UnknownId_ReturnsNotFound() throws Exception {
         expectProblem(mockMvc.perform(patch("/board-status/{id}", 0L)
                         .contentType(MediaType.APPLICATION_JSON)

@@ -130,6 +130,7 @@ export default function ViewOptionsPopover({
                     color="gray"
                     size="compact-sm"
                     aria-label={`Options for view ${view.name}`}
+                    data-cy="view-options"
                     aria-expanded={draft !== null}
                     disabled={mutationStatus.pending}
                     onClick={() => draft !== null ? closeEditor() : openEditor()}
@@ -145,6 +146,7 @@ export default function ViewOptionsPopover({
                         )}
                         <TextInput
                             label="View name"
+                            data-cy="edit-view-name"
                             value={draft}
                             maxLength={255}
                             required
@@ -155,6 +157,7 @@ export default function ViewOptionsPopover({
                         <Button
                             type="button"
                             variant="default"
+                            data-cy="duplicate-view"
                             loading={duplicating}
                             disabled={editingDisabled}
                             onClick={() => void duplicateView()}
@@ -181,7 +184,7 @@ export default function ViewOptionsPopover({
                             >
                                 Cancel
                             </Button>
-                            <Button type="submit" loading={saving} disabled={editingDisabled || !changed}>
+                            <Button type="submit" data-cy="save-view-name" loading={saving} disabled={editingDisabled || !changed}>
                                 Save changes
                             </Button>
                         </Group>

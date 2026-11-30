@@ -48,6 +48,7 @@ export default function SortPopover({
             <Popover.Target>
                 <Button
                     variant="default"
+                    data-cy="open-sort"
                     aria-label={`Sort by: ${field}, ${ascending ? 'ascending' : 'descending'}`}
                     aria-disabled={editingDisabled && !draft}
                     data-disabled={editingDisabled && !draft || undefined}
@@ -67,6 +68,7 @@ export default function SortPopover({
                     <Stack component="form" gap="sm" onSubmit={applySorting}>
                         <NativeSelect
                             label="Sort field"
+                            data-cy="sort-field"
                             data={Object.entries(sortFields).map(([value, label]) => ({ value, label }))}
                             value={draft.sortBy}
                             disabled={editingDisabled}
@@ -77,6 +79,7 @@ export default function SortPopover({
                         />
                         <NativeSelect
                             label="Direction"
+                            data-cy="sort-direction"
                             data={sortDirections}
                             value={draft.sortDirection}
                             disabled={editingDisabled}
@@ -86,7 +89,7 @@ export default function SortPopover({
                             })}
                         />
                         <Group justify="flex-end">
-                            <Button type="submit" size="compact-sm" disabled={editingDisabled || !changed}>
+                            <Button type="submit" data-cy="apply-sort" size="compact-sm" disabled={editingDisabled || !changed}>
                                 Apply
                             </Button>
                         </Group>

@@ -27,6 +27,7 @@ export function Task({ task, isDragging, onDragStart, onDragEnd, onOpen }: Reado
     return (
         <Paper
             data-cy="task-card"
+            data-task-id={task.id}
             withBorder
             radius="sm"
             p="sm"
@@ -64,6 +65,7 @@ export function Task({ task, isDragging, onDragStart, onDragEnd, onOpen }: Reado
                         <Text
                             size="sm"
                             fw={600}
+                            data-cy="task-card-title"
                             style={{ overflowWrap: 'anywhere', minWidth: 0 }}
                         >
                             {task.title}

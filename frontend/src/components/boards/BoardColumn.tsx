@@ -39,6 +39,8 @@ export default function BoardColumn({
         <Paper
             component="section"
             aria-label={name}
+            data-cy="status-column"
+            data-status-id={id ?? 'unassigned'}
             withBorder
             radius="sm"
             bg="gray.0"
@@ -76,7 +78,7 @@ export default function BoardColumn({
                 onDragEnd={statusDrag.endDrag}
                 style={canDragStatus ? {cursor: 'grab', userSelect: 'none'} : undefined}
             >
-                <Title order={2} size="md" fw={600}>{name}</Title>
+                <Title order={2} size="md" fw={600} data-cy="status-column-name">{name}</Title>
                 <Text size="sm" c="dimmed">{items.length}</Text>
             </Group>
 
@@ -90,7 +92,12 @@ export default function BoardColumn({
                     onDragEnd={onTaskDragEnd}
                     onOpenTask={onOpenTask}
                 />
-                <AddTaskButton statusId={id} fullWidth mt="auto" />
+                <AddTaskButton
+                    statusId={id}
+                    fullWidth
+                    mt="auto"
+                    dataCy={{trigger: 'add-column-task', title: 'task-title', submit: 'create-task'}}
+                />
             </Stack>
         </Paper>
     );

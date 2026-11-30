@@ -95,7 +95,7 @@ export default function BoardLayout({ boardId, boardPath, taskId }: Readonly<Boa
                     </Box>
                     <Group gap="sm">
                         {board && (
-                            <Button variant="default" component={Link} to={`/boards/${board.id}/settings`}>
+                            <Button variant="default" component={Link} to={`/boards/${board.id}/settings`} data-cy="board-settings-link">
                                 Board settings
                             </Button>
                         )}
@@ -123,10 +123,10 @@ export default function BoardLayout({ boardId, boardPath, taskId }: Readonly<Boa
                     />
                 )}
 
-                {tasksLoading && <Text c="dimmed" role="status">Loading tasks...</Text>}
+                {tasksLoading && <Text c="dimmed" role="status" data-cy="tasks-loading">Loading tasks...</Text>}
                 {tasksError && <Alert color="red" role="alert">{tasksError}</Alert>}
-                {statusOrderPending && <Text c="dimmed" role="status">Saving status column order...</Text>}
-                {statusOrderError && <Alert color="red" role="alert">{statusOrderError}</Alert>}
+                {statusOrderPending && <Text c="dimmed" role="status" data-cy="status-order-saving">Saving status column order...</Text>}
+                {statusOrderError && <Alert color="red" role="alert" data-cy="status-order-error">{statusOrderError}</Alert>}
                 {taskCount === 0 && Boolean(selectedView?.filterRules.length) && (
                     <Text c="dimmed" role="status" mb="sm">No tasks match these filters.</Text>
                 )}

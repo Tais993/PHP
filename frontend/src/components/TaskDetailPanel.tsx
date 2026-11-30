@@ -32,7 +32,7 @@ export default function TaskDetailPanel({ boardId, taskId, onClose }: Readonly<T
     return (
         <Drawer.Root opened={taskId !== undefined} onClose={onClose} position="right" size={800} padding="lg">
             <Drawer.Overlay />
-            <Drawer.Content>
+            <Drawer.Content data-cy="task-details">
                 {taskId !== undefined && <TaskDetails key={taskId} boardId={boardId} taskId={taskId} />}
             </Drawer.Content>
         </Drawer.Root>
@@ -175,6 +175,7 @@ function TaskDetails({ boardId, taskId }: Readonly<{ boardId: number; taskId: nu
                                     {drafts.description === undefined ? (
                                         <Group justify="space-between" align="flex-start" wrap="nowrap" gap="sm">
                                             <Text
+                                                data-cy="task-detail-description"
                                                 c={task.description ? undefined : 'dimmed'}
                                                 style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', minWidth: 0 }}
                                             >
@@ -184,6 +185,7 @@ function TaskDetails({ boardId, taskId }: Readonly<{ boardId: number; taskId: nu
                                                 variant="subtle"
                                                 size="compact-xs"
                                                 aria-label="Edit description"
+                                                data-cy="edit-task-description"
                                                 onClick={() => changeDraft('description', {})}
                                             >
                                                 Edit
@@ -209,6 +211,7 @@ function TaskDetails({ boardId, taskId }: Readonly<{ boardId: number; taskId: nu
                                     <Stack gap="md">
                                         <NativeSelect
                                             label="Status"
+                                            data-cy="task-status"
                                             data={statusOptions}
                                             value={statusValue}
                                             onChange={event => {
@@ -222,6 +225,7 @@ function TaskDetails({ boardId, taskId }: Readonly<{ boardId: number; taskId: nu
                                         <Stack gap="xs" align="flex-start">
                                             <TextInput
                                                 label="Due date"
+                                                data-cy="task-due-date"
                                                 type="date"
                                                 value={dueDay}
                                                 onChange={event => changeDueDay(event.currentTarget.value)}
@@ -234,6 +238,7 @@ function TaskDetails({ boardId, taskId }: Readonly<{ boardId: number; taskId: nu
                                                     variant="subtle"
                                                     size="compact-sm"
                                                     disabled={savingField !== null}
+                                                    data-cy="clear-task-due-date"
                                                     onClick={() => changeDueDay('')}
                                                 >
                                                     Clear due date

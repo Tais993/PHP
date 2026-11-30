@@ -127,37 +127,40 @@ export default function BoardStatusSettings({boardId}: { readonly boardId: numbe
             <Stack>
                 <Group justify="space-between">
                     <Title id="board-status-heading" order={2} size="h3">Statuses</Title>
-                    <Button variant="default" disabled={busy || !statuses} onClick={() => open({kind: 'add'})}>
+                    <Button variant="default" data-cy="add-status" disabled={busy || !statuses} onClick={() => open({kind: 'add'})}>
                         Add status
                     </Button>
                 </Group>
-                {loading && <Text role="status" c="dimmed">Loading statuses...</Text>}
+                {loading && <Text role="status" c="dimmed" data-cy="statuses-loading">Loading statuses...</Text>}
                 {pending && <Text role="status" c="dimmed">Saving status change...</Text>}
                 {loadError && (
                     <Group justify="space-between">
-                        <Alert role="alert" color="red">{loadError}</Alert>
-                        <Button variant="default" onClick={() => setReloadCount(current => current + 1)}>Retry</Button>
+                        <Alert role="alert" color="red" data-cy="statuses-load-error">{loadError}</Alert>
+                        <Button variant="default" data-cy="retry-statuses" onClick={() => setReloadCount(current => current + 1)}>Retry</Button>
                     </Group>
                 )}
-                {!action && error && <Alert role="alert" color="red">{error}</Alert>}
-                {statuses?.length === 0 && <Text c="dimmed">No statuses yet.</Text>}
+                {!action && error && <Alert role="alert" color="red" data-cy="status-change-error">{error}</Alert>}
+                {statuses?.length === 0 && <Text c="dimmed" data-cy="statuses-empty">No statuses yet.</Text>}
                 {statuses && statuses.length > 0 && (
                     <Stack component="ol" aria-label="Status order" gap="xs" p={0} m={0} style={{listStyle: 'none'}}>
                         {statuses.map((status, index) => (
-                            <Group component="li" key={status.id} justify="space-between" gap="xs">
-                                <Text style={{overflowWrap: 'anywhere'}}>{status.name}</Text>
+                            <Group component="li" key={status.id} data-cy="status-row" data-status-id={status.id}
+                                   justify="space-between" gap="xs">
+                                <Text data-cy="status-row-name" style={{overflowWrap: 'anywhere'}}>{status.name}</Text>
                                 <Group gap={4} wrap="nowrap">
                                     <ActionIcon variant="default" aria-label={`Move ${status.name} up`}
+                                                data-cy="move-status-up"
                                                 disabled={busy || index === 0}
                                                 onClick={() => move(index, -1)}>↑</ActionIcon>
                                     <ActionIcon variant="default" aria-label={`Move ${status.name} down`}
+                                                data-cy="move-status-down"
                                                 disabled={busy || index === statuses.length - 1}
                                                 onClick={() => move(index, 1)}>↓</ActionIcon>
-                                    <Button variant="subtle" size="compact-sm" aria-label={`Rename ${status.name}`}
+                                    <Button variant="subtle" size="compact-sm" aria-label={`Rename ${status.name}`} data-cy="rename-status"
                                             disabled={busy}
                                             onClick={() => open({kind: 'rename', status})}>Rename</Button>
                                     <Button variant="subtle" color="red" size="compact-sm"
-                                            aria-label={`Delete ${status.name}`}
+                                            aria-label={`Delete ${status.name}`} data-cy="delete-status"
                                             disabled={busy}
                                             onClick={() => open({kind: 'delete', status})}>Delete</Button>
                                 </Group>
@@ -167,22 +170,22 @@ export default function BoardStatusSettings({boardId}: { readonly boardId: numbe
                 )}
                 <Modal opened={action !== null} onClose={close} title={actionLabel} centered
                        closeOnClickOutside={!pending} closeOnEscape={!pending} withCloseButton={!pending}>
-                    <form onSubmit={submit}>
+                    <form onSubmit={submit} data-cy="status-form">
                         <Stack>
-                            {error && <Alert role="alert" color="red">{error}</Alert>}
+                            {error && <Alert role="alert" color="red" data-cy="status-form-error">{error}</Alert>}
                             {deleting ? (
-                                <Text>Delete “{action.status.name}”? Tasks with this status will become
+                                <Text data-cy="delete-status-warning">Delete “{action.status.name}”? Tasks with this status will become
                                     unassigned.</Text>
                             ) : (
-                                <TextInput label="Status name" name="statusName" value={name} required
+                                <TextInput label="Status name" name="statusName" data-cy="status-name" value={name} required
                                            maxLength={255} disabled={pending} data-autofocus
                                            onChange={event => setName(event.currentTarget.value)}
-                                           error={nameTaken ? 'A status with this name already exists.' : undefined}/>
+                                           error={nameTaken && <span data-cy="status-name-error">A status with this name already exists.</span>}/>
                             )}
                             <Group justify="flex-end">
-                                <Button variant="default" onClick={close} disabled={pending}
+                                <Button variant="default" data-cy="cancel-status-change" onClick={close} disabled={pending}
                                         data-autofocus={deleting || undefined}>Cancel</Button>
-                                <Button type="submit" color={deleting ? 'red' : undefined} loading={pending}
+                                <Button type="submit" data-cy="save-status-change" color={deleting ? 'red' : undefined} loading={pending}
                                         disabled={busy || !statuses || (!deleting && !canSaveName)}>{actionLabel}</Button>
                             </Group>
                         </Stack>

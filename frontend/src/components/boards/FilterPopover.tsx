@@ -94,6 +94,7 @@ export default function FilterPopover({
             <Popover.Target>
                 <Button
                     variant="default"
+                    data-cy="open-filters"
                     aria-disabled={editingDisabled && !draft}
                     data-disabled={editingDisabled && !draft || undefined}
                     onClick={toggleFilters}
@@ -130,6 +131,7 @@ export default function FilterPopover({
                             variant="default"
                             size="compact-sm"
                             disabled={editingDisabled}
+                            data-cy="add-filter-rule"
                             onClick={addRule}
                         >
                             Add rule
@@ -139,12 +141,14 @@ export default function FilterPopover({
                                 variant="subtle"
                                 size="compact-sm"
                                 disabled={actionsDisabled}
+                                data-cy="clear-filters"
                                 onClick={() => void save([])}
                             >
                                 Clear filters
                             </Button>
                             <Button
                                 type="submit"
+                                data-cy="apply-filters"
                                 size="compact-sm"
                                 disabled={actionsDisabled}
                             >

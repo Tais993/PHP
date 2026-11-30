@@ -1,25 +1,33 @@
 import {createBoard, createTask, deleteBoardWithTasks} from '../support/board-fixtures.js';
 
-const titleInput = 'input[name="title"]';
-const descriptionInput = 'textarea[name="description"]';
-const statusList = 'ol[aria-label="Status order"]';
-const statusName = 'input[name="statusName"]';
-const dialog = '[role="dialog"]';
+const titleInput = '[data-cy="board-settings-title"]';
+const descriptionInput = '[data-cy="board-settings-description"]';
+const statusName = '[data-cy="status-name"]';
+const statusForm = '[data-cy="status-form"]';
+const saveStatus = '[data-cy="save-status-change"]';
+
+function statusRow(id) {
+    return cy.get(`[data-cy="status-row"][data-status-id="${id}"]`);
+}
 const defaults = ['Backlog', 'To Do', 'In Progress', 'Done'];
 
 function expectStatusOrder(names) {
-    cy.get(statusList).find('li').should(rows => {
-        expect([...rows].map(row => row.querySelector('p').textContent)).to.deep.equal(names);
+    cy.get('[data-cy="status-row-name"]').should(labels => {
+        expect([...labels].map(label => label.textContent)).to.deep.equal(names);
     });
 }
 
 describe('Board settings', () => {
     let board;
+    let backlogId;
 
     beforeEach(() => {
         board = undefined;
         return createBoard().then(createdBoard => {
             board = createdBoard;
+            return cy.request(`${Cypress.expose('apiBaseUrl')}/boards/${board.id}/status`).its('body');
+        }).then(statuses => {
+            backlogId = statuses.find(({name}) => name === 'Backlog').id;
         });
     });
 
@@ -28,7 +36,7 @@ describe('Board settings', () => {
     });
 
     function saveButton() {
-        return cy.contains('button', 'Save changes');
+        return cy.get('[data-cy="save-board-settings"]');
     }
 
     function visitSettings() {
@@ -40,7 +48,7 @@ describe('Board settings', () => {
         const description = 'Planning notes for this board.';
         cy.intercept('PATCH', `**/boards/${board.id}`).as('saveBoard');
         cy.visit(`/boards/${board.id}`);
-        cy.contains('a', 'Board settings').click();
+        cy.get('[data-cy="board-settings-link"]').click();
         cy.location('pathname').should('eq', `/boards/${board.id}/settings`);
         cy.get(titleInput).should('have.value', board.title);
         cy.get(descriptionInput).should('have.value', '');
@@ -53,17 +61,17 @@ describe('Board settings', () => {
             expect(request.body).to.deep.equal({title: updatedTitle, description});
             expect(response.statusCode).to.equal(200);
         });
-        cy.contains('[role="status"]', 'Board settings saved.').should('be.visible');
+        cy.get('[data-cy="board-settings-saved"]').should('be.visible').and('have.text', 'Board settings saved.');
 
-        cy.contains('a', 'Back to board').click();
-        cy.contains('[data-cy="board-link"]', updatedTitle).should('be.visible');
-        cy.contains('a', 'Board settings').click();
+        cy.get('[data-cy="back-to-board"]').click();
+        cy.get(`[data-cy="board-link"][data-board-id="${board.id}"]`).should('be.visible').and('have.text', updatedTitle);
+        cy.get('[data-cy="board-settings-link"]').click();
         cy.reload();
         cy.get(titleInput).should('have.value', updatedTitle);
         cy.get(descriptionInput).should('have.value', description).clear();
         saveButton().click();
         cy.wait('@saveBoard').its('request.body').should('deep.equal', {description: ''});
-        cy.contains('[role="status"]', 'Board settings saved.').should('be.visible');
+        cy.get('[data-cy="board-settings-saved"]').should('be.visible').and('have.text', 'Board settings saved.');
         cy.reload();
         cy.get(descriptionInput).should('have.value', '');
     });
@@ -76,20 +84,21 @@ describe('Board settings', () => {
         cy.visit(`/boards/${board.id}/settings`);
 
         cy.get(titleInput).clear().type(' ');
-        cy.contains('Enter a board title').should('be.visible');
+        cy.get('[data-cy="board-title-error"]').should('be.visible').and('have.text', 'Enter a board title');
         saveButton().should('be.disabled');
 
         cy.get(titleInput).clear().type('Changed title');
         saveButton().click();
         cy.wait('@rejectedSave');
-        cy.contains('[role="alert"]', 'The board title was rejected.').should('be.visible');
+        cy.get('[data-cy="board-settings-error"]').should('be.visible').and('have.text', 'The board title was rejected.');
         cy.get(titleInput).should('have.value', 'Changed title');
         saveButton().should('be.enabled').click();
-        cy.contains('[role="status"]', 'Board settings saved.').should('be.visible');
+        cy.get('[data-cy="board-settings-saved"]').should('be.visible').and('have.text', 'Board settings saved.');
     });
 
     it('adds, renames, reorders, and deletes a board status', () => {
         let statusId;
+        let taskId;
 
         cy.intercept('POST', '**/board-status').as('createStatus');
         cy.intercept('PUT', '**/status-order').as('reorderStatuses');
@@ -97,45 +106,50 @@ describe('Board settings', () => {
         visitSettings();
         expectStatusOrder(defaults);
 
-        cy.contains('button', /^Add status$/).click();
+        cy.get('[data-cy="add-status"]').click();
         cy.get(statusName).type('Backlog');
-        cy.contains('A status with this name already exists.').should('be.visible');
-        cy.get(dialog).contains('button', /^Add status$/).should('be.disabled');
+        cy.get('[data-cy="status-name-error"]').should('be.visible')
+            .and('have.text', 'A status with this name already exists.');
+        cy.get(saveStatus).should('be.disabled');
         cy.get(statusName).clear().type('Review');
-        cy.get(dialog).contains('button', /^Add status$/).click();
+        cy.get(saveStatus).click();
         cy.wait('@createStatus').then(({response}) => {
             expect(response.statusCode).to.equal(201);
             statusId = response.body.id;
-            return createTask(board.id, 'Review the draft', {statusId});
+            return createTask(board.id, 'Review the draft', {statusId}).then(({id}) => {
+                taskId = id;
+            });
         });
         expectStatusOrder([...defaults, 'Review']);
 
-        cy.get('button[aria-label="Rename Review"]').click();
-        cy.get(statusName).should('have.value', 'Review').clear().type('Ready for review');
-        cy.get(dialog).contains('button', /^Rename status$/).click();
-        expectStatusOrder([...defaults, 'Ready for review']);
+        cy.then(() => {
+            statusRow(statusId).find('[data-cy="rename-status"]').click();
+            cy.get(statusName).should('have.value', 'Review').clear().type('Ready for review');
+            cy.get(saveStatus).click();
+            expectStatusOrder([...defaults, 'Ready for review']);
 
-        cy.get('button[aria-label="Move Ready for review up"]').click();
-        cy.wait('@reorderStatuses').then(({request, response}) => {
-            expect(response.statusCode).to.equal(200);
-            expect(request.body.statusIds).to.have.length(5);
-            expect(request.body.statusIds[3]).to.equal(statusId);
+            statusRow(statusId).find('[data-cy="move-status-up"]').click();
+            cy.wait('@reorderStatuses').then(({request, response}) => {
+                expect(response.statusCode).to.equal(200);
+                expect(request.body.statusIds).to.have.length(5);
+                expect(request.body.statusIds[3]).to.equal(statusId);
+            });
+            cy.reload();
+            expectStatusOrder(['Backlog', 'To Do', 'In Progress', 'Ready for review', 'Done']);
+
+            statusRow(statusId).find('[data-cy="delete-status"]').click();
+            cy.get('[data-cy="delete-status-warning"]').invoke('text').should('match', /Tasks with this status will become\s+unassigned\./);
+            cy.get('[data-cy="cancel-status-change"]').click();
+            expectStatusOrder(['Backlog', 'To Do', 'In Progress', 'Ready for review', 'Done']);
+
+            statusRow(statusId).find('[data-cy="delete-status"]').click();
+            cy.get(saveStatus).click();
+            cy.wait('@deleteStatus').its('response.statusCode').should('eq', 204);
+            expectStatusOrder(defaults);
+            cy.get('[data-cy="back-to-board"]').click();
+            cy.get('[data-cy="status-column"][data-status-id="unassigned"]')
+                .find(`[data-cy="task-card"][data-task-id="${taskId}"]`).should('be.visible');
         });
-        cy.reload();
-        expectStatusOrder(['Backlog', 'To Do', 'In Progress', 'Ready for review', 'Done']);
-
-        cy.get('button[aria-label="Delete Ready for review"]').click();
-        cy.get(dialog).should('contain.text', 'Tasks with this status will become unassigned.');
-        cy.get(dialog).contains('button', /^Cancel$/).click();
-        expectStatusOrder(['Backlog', 'To Do', 'In Progress', 'Ready for review', 'Done']);
-
-        cy.get('button[aria-label="Delete Ready for review"]').click();
-        cy.get(dialog).contains('button', /^Delete status$/).click();
-        cy.wait('@deleteStatus').its('response.statusCode').should('eq', 204);
-        expectStatusOrder(defaults);
-        cy.contains('a', 'Back to board').click();
-        cy.get('section[aria-label="Unassigned"]').contains('[data-cy="task-card"]', 'Review the draft')
-            .should('be.visible');
     });
 
     it('retries a failed status load and adds the first status to an empty board', () => {
@@ -149,25 +163,23 @@ describe('Board settings', () => {
         });
         cy.intercept('POST', '**/board-status').as('addFirstStatus');
         visitSettings();
-        cy.contains('[role="status"]', 'Loading statuses...').should('be.visible');
-        cy.contains('button', /^Add status$/).should('be.disabled');
-        cy.contains('[role="alert"]', 'Could not load statuses.').should('be.visible');
-        cy.contains('button', /^Retry$/).then(() => {
+        cy.get('[data-cy="statuses-loading"]').should('be.visible').and('have.text', 'Loading statuses...');
+        cy.get('[data-cy="add-status"]').should('be.disabled');
+        cy.get('[data-cy="statuses-load-error"]').should('be.visible').and('have.text', 'Could not load statuses.');
+        cy.get('[data-cy="retry-statuses"]').then(() => {
             failStatusLoad = false;
         }).click();
-        cy.contains('No statuses yet.').should('be.visible');
-        cy.contains('button', /^Add status$/).click();
-        cy.get(dialog).contains('button', /^Add status$/).should('be.disabled');
+        cy.get('[data-cy="statuses-empty"]').should('be.visible').and('have.text', 'No statuses yet.');
+        cy.get('[data-cy="add-status"]').click();
+        cy.get(saveStatus).should('be.disabled');
         cy.get(statusName).type('  First status  ');
-        cy.get(dialog).contains('button', /^Add status$/).click();
-        cy.wait('@addFirstStatus').its('request.body').should('deep.equal', {
-            boardId: board.id,
-            name: 'First status',
-            position: 0,
+        cy.get(saveStatus).click();
+        cy.wait('@addFirstStatus').then(({request, response}) => {
+            expect(request.body).to.deep.equal({boardId: board.id, name: 'First status', position: 0});
+            expectStatusOrder(['First status']);
+            statusRow(response.body.id).find('[data-cy="move-status-up"]').should('be.disabled');
+            statusRow(response.body.id).find('[data-cy="move-status-down"]').should('be.disabled');
         });
-        expectStatusOrder(['First status']);
-        cy.get('[aria-label="Move First status up"]').should('be.disabled');
-        cy.get('[aria-label="Move First status down"]').should('be.disabled');
     });
 
     it('keeps a rename draft when the API rejects the name and saves it on retry', () => {
@@ -176,15 +188,15 @@ describe('Board settings', () => {
             body: {field: 'name', detail: 'Board status name was rejected.'},
         }).as('rejectedRename');
         visitSettings();
-        cy.get('[aria-label="Rename Backlog"]').click();
-        cy.get(dialog).contains('button', /^Rename status$/).should('be.disabled');
+        statusRow(backlogId).find('[data-cy="rename-status"]').click();
+        cy.get(saveStatus).should('be.disabled');
         cy.get(statusName).clear().type('  Intake  ');
-        cy.get(dialog).contains('button', /^Rename status$/).click();
+        cy.get(saveStatus).click();
         cy.wait('@rejectedRename').its('request.body').should('deep.equal', {title: 'Intake'});
-        cy.get(dialog).contains('[role="alert"]', 'Board status name was rejected.').should('be.visible');
+        cy.get('[data-cy="status-form-error"]').should('be.visible').and('have.text', 'Board status name was rejected.');
         cy.get(statusName).should('have.value', '  Intake  ');
         expectStatusOrder(defaults);
-        cy.get(dialog).contains('button', /^Rename status$/).click();
+        cy.get(saveStatus).click();
         expectStatusOrder(['Intake', ...defaults.slice(1)]);
     });
 
@@ -192,18 +204,15 @@ describe('Board settings', () => {
         const apiBaseUrl = Cypress.expose('apiBaseUrl');
         cy.intercept('PATCH', '**/board-status/*').as('renameDeletedStatus');
         visitSettings();
-        cy.get('[aria-label="Rename Backlog"]').click();
-        cy.request(`${apiBaseUrl}/boards/${board.id}/status`).its('body').then(statuses => {
-            const backlog = statuses.find(({name}) => name === 'Backlog');
-            return cy.request('DELETE', `${apiBaseUrl}/board-status/${backlog.id}`);
-        });
+        statusRow(backlogId).find('[data-cy="rename-status"]').click();
+        cy.request('DELETE', `${apiBaseUrl}/board-status/${backlogId}`);
         cy.get(statusName).clear().type('Intake');
-        cy.get(dialog).contains('button', /^Rename status$/).click();
+        cy.get(saveStatus).click();
         cy.wait('@renameDeletedStatus').its('response.statusCode').should('eq', 404);
-        cy.get(dialog).find('[role="alert"]').should('be.visible');
+        cy.get('[data-cy="status-form-error"]').should('be.visible');
         expectStatusOrder(defaults.slice(1));
-        cy.get(dialog).contains('button', /^Cancel$/).click();
-        cy.get('[aria-label="Rename Backlog"]').should('not.exist');
+        cy.get('[data-cy="cancel-status-change"]').click();
+        statusRow(backlogId).should('not.exist');
     });
 
     it('refreshes a stale status order and includes newly added statuses on retry', () => {
@@ -215,12 +224,12 @@ describe('Board settings', () => {
             name: 'New status',
             position: 1,
         }).its('status').should('eq', 201);
-        cy.get('[aria-label="Move Backlog down"]').click();
+        statusRow(backlogId).find('[data-cy="move-status-down"]').click();
         cy.wait('@saveOrder').its('response.statusCode').should('eq', 400);
-        cy.contains('[role="alert"]', 'statusIds must contain every status on the board exactly once')
-            .should('be.visible');
+        cy.get('[data-cy="status-change-error"]').should('be.visible')
+            .and('contain.text', 'statusIds must contain every status on the board exactly once');
         expectStatusOrder(['Backlog', 'New status', ...defaults.slice(1)]);
-        cy.get('[aria-label="Move Backlog down"]').click();
+        statusRow(backlogId).find('[data-cy="move-status-down"]').click();
         cy.wait('@saveOrder').its('response.statusCode').should('eq', 200);
         expectStatusOrder(['New status', ...defaults]);
     });
@@ -233,12 +242,13 @@ describe('Board settings', () => {
             });
         }).as('lostCreateResponse');
         visitSettings();
-        cy.contains('button', /^Add status$/).click();
+        cy.get('[data-cy="add-status"]').click();
         cy.get(statusName).type('Review');
-        cy.get(dialog).contains('button', /^Add status$/).click();
+        cy.get(saveStatus).click();
         cy.wait('@lostCreateResponse').its('response.statusCode').should('eq', 502);
-        cy.contains('[role="alert"]', 'Check the refreshed list before trying again.').should('be.visible');
+        cy.get('[data-cy="status-change-error"]').should('be.visible')
+            .and('contain.text', 'Check the refreshed list before trying again.');
         expectStatusOrder([...defaults, 'Review']);
-        cy.get(dialog).should('not.exist');
+        cy.get(statusForm).should('not.exist');
     });
 });

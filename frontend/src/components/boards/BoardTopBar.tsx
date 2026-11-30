@@ -70,6 +70,7 @@ export default function BoardTopBar() {
                         <Button
                             key={board.id}
                             data-cy="board-link"
+                            data-board-id={board.id}
                             variant="subtle"
                             color="gray"
                             component={Link}
@@ -86,11 +87,12 @@ export default function BoardTopBar() {
                     {boardViewsLoading && <span>Loading boards...</span>}
                     {boardViewsError && <span>{boardViewsError}</span>}
                     {(viewMutationStatus.error || (dropError?.boardId === boardViews[0]?.boardId && dropError?.message)) && (
-                        <span role="alert">{viewMutationStatus.error ?? dropError?.message}</span>
+                        <span role="alert" data-cy="view-list-error">{viewMutationStatus.error ?? dropError?.message}</span>
                     )}
                     {viewMutationStatus.needsRefresh && (
                         <Button
                             variant="default"
+                            data-cy="refresh-view-list"
                             loading={viewMutationStatus.pending}
                             disabled={viewMutationStatus.pending}
                             onClick={() => void refreshBoardViews()}
@@ -103,6 +105,7 @@ export default function BoardTopBar() {
                         <Group
                             key={boardView.id}
                             data-cy="view-tab"
+                            data-view-id={boardView.id}
                             gap={0}
                             wrap="nowrap"
                             onDragOver={event => drag.dragOver(event, boardView.id)}

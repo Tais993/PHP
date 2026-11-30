@@ -12,27 +12,37 @@ function addTaskThroughForm(title) {
   cy.get('[data-cy="add-task"]').should('be.enabled').click();
   cy.get('[data-cy="task-title"]').type(title);
   cy.get('[data-cy="create-task"]').click();
-  cy.contains('[data-cy="task-card"]', title).should('be.visible');
+  expectCreatedTask(title);
 }
 
-const taskCard = '[data-cy="task-card"]';
-const taskDetails = '[role="dialog"]';
+const taskCards = '[data-cy="task-card"]';
 
-function column(name) {
-  return cy.get(`section[aria-label="${name}"]`);
+function taskCard(id) {
+  return `${taskCards}[data-task-id="${id}"]`;
+}
+
+function expectCreatedTask(title) {
+  cy.wait('@createTask').then(({response}) => {
+    cy.get(taskCard(response.body.id)).find('[data-cy="task-card-title"]')
+      .should('be.visible').and('have.text', title);
+  });
+}
+
+function column(statusId) {
+  return cy.get(`[data-cy="status-column"][data-status-id="${statusId}"]`);
 }
 
 function statusSelect() {
-  return cy.get('aside[aria-label="Task properties"] select');
+  return cy.get('[data-cy="task-status"]');
 }
 
 function dueDateInput() {
-  return cy.get('input[type="date"]');
+  return cy.get('[data-cy="task-due-date"]');
 }
 
 function closeTaskDetails() {
   cy.get('[data-cy="close-task-details"]').click();
-  cy.get('[data-cy="task-detail-title"]').should('not.exist');
+  cy.get('[data-cy="task-details"]').should('not.exist');
 }
 
 describe('Tasks', () => {
@@ -58,6 +68,7 @@ describe('Tasks', () => {
   });
 
   it('creates two tasks in a view', () => {
+    cy.intercept('POST', '**/tasks').as('createTask');
     cy.visit(viewPath);
 
     addTaskThroughForm('Plan the sprint');
@@ -71,23 +82,27 @@ describe('Tasks', () => {
     const updatedTitle = 'Publish the release notes';
     const otherTitle = 'Review the changelog';
 
-    createTask(boardId, originalTitle);
-    createTask(boardId, otherTitle);
-    cy.visit(viewPath);
+    let taskId;
+    createTask(boardId, originalTitle).then(({id}) => {
+      taskId = id;
+    });
+    createTask(boardId, otherTitle).then(({id: otherTaskId}) => {
+      cy.visit(viewPath);
 
-    cy.contains('[data-cy="task-card"]', originalTitle).click();
-    cy.get('[data-cy="edit-task-title"]').click();
-    cy.get('[data-cy="edit-task-title-input"]').clear();
-    cy.get('[data-cy="edit-task-title-input"]').type(updatedTitle);
-    cy.get('[data-cy="save-task-title"]').click();
-    cy.get('[data-cy="task-detail-title"]').should('have.text', updatedTitle);
+      cy.get(taskCard(taskId)).click();
+      cy.get('[data-cy="edit-task-title"]').click();
+      cy.get('[data-cy="edit-task-title-input"]').clear();
+      cy.get('[data-cy="edit-task-title-input"]').type(updatedTitle);
+      cy.get('[data-cy="save-task-title"]').click();
+      cy.get('[data-cy="task-detail-title"]').should('have.text', updatedTitle);
 
-    cy.reload();
-    cy.get('[data-cy="task-detail-title"]').should('have.text', updatedTitle);
-    cy.get('[data-cy="close-task-details"]').click();
-    cy.contains('[data-cy="task-card"]', updatedTitle).should('be.visible');
-    cy.contains('[data-cy="task-card"]', otherTitle).should('be.visible');
-    cy.get('[data-cy="task-card"]').should('have.length', 2);
+      cy.reload();
+      cy.get('[data-cy="task-detail-title"]').should('have.text', updatedTitle);
+      cy.get('[data-cy="close-task-details"]').click();
+      cy.get(taskCard(taskId)).find('[data-cy="task-card-title"]').should('be.visible').and('have.text', updatedTitle);
+      cy.get(taskCard(otherTaskId)).find('[data-cy="task-card-title"]').should('be.visible').and('have.text', otherTitle);
+      cy.get('[data-cy="task-card"]').should('have.length', 2);
+    });
   });
 
   it('edits and clears a task description', () => {
@@ -95,28 +110,29 @@ describe('Tasks', () => {
     const originalDescription = 'Summarize the completed work.';
     const updatedDescription = 'Include the remaining work and open questions.';
 
-    createTask(boardId, title, {description: originalDescription});
-    cy.visit(viewPath);
-    cy.contains(taskCard, title).click();
+    createTask(boardId, title, {description: originalDescription}).then(({id: taskId}) => {
+      cy.visit(viewPath);
+      cy.get(taskCard(taskId)).click();
 
-    cy.get(taskDetails).contains(originalDescription).should('be.visible');
-    cy.get('button[aria-label="Edit description"]').click();
-    cy.get('[data-cy="edit-task-description-input"]').should('have.value', originalDescription).clear();
-    cy.get('[data-cy="edit-task-description-input"]').type(updatedDescription);
-    cy.get('[data-cy="save-task-description"]').click();
-    cy.get(taskDetails).contains(updatedDescription).should('be.visible');
+      cy.get('[data-cy="task-detail-description"]').should('be.visible').and('have.text', originalDescription);
+      cy.get('[data-cy="edit-task-description"]').click();
+      cy.get('[data-cy="edit-task-description-input"]').should('have.value', originalDescription).clear();
+      cy.get('[data-cy="edit-task-description-input"]').type(updatedDescription);
+      cy.get('[data-cy="save-task-description"]').click();
+      cy.get('[data-cy="task-detail-description"]').should('be.visible').and('have.text', updatedDescription);
 
-    cy.reload();
-    cy.get(taskDetails).contains(updatedDescription).should('be.visible');
-    cy.get('button[aria-label="Edit description"]').click();
-    cy.get('[data-cy="edit-task-description-input"]').clear();
-    cy.get('[data-cy="save-task-description"]').click();
-    cy.get(taskDetails).contains('No description provided.').should('be.visible');
+      cy.reload();
+      cy.get('[data-cy="task-detail-description"]').should('be.visible').and('have.text', updatedDescription);
+      cy.get('[data-cy="edit-task-description"]').click();
+      cy.get('[data-cy="edit-task-description-input"]').clear();
+      cy.get('[data-cy="save-task-description"]').click();
+      cy.get('[data-cy="task-detail-description"]').should('be.visible').and('have.text', 'No description provided.');
 
-    cy.reload();
-    cy.get(taskDetails).contains('No description provided.').should('be.visible');
-    closeTaskDetails();
-    cy.contains(taskCard, title).should('contain.text', 'No description provided.');
+      cy.reload();
+      cy.get('[data-cy="task-detail-description"]').should('be.visible').and('have.text', 'No description provided.');
+      closeTaskDetails();
+      cy.get(taskCard(taskId)).should('contain.text', 'No description provided.');
+    });
   });
 
   it('sets, changes, and clears a task due date', () => {
@@ -124,27 +140,28 @@ describe('Tasks', () => {
     const firstDate = '2027-05-10';
     const revisedDate = '2027-06-15';
 
-    createTask(boardId, title);
-    cy.visit(viewPath);
-    cy.contains(taskCard, title).click();
+    createTask(boardId, title).then(({id: taskId}) => {
+      cy.visit(viewPath);
+      cy.get(taskCard(taskId)).click();
 
-    dueDateInput().should('have.value', '').type(firstDate);
-    cy.contains('button', 'Clear due date').should('be.enabled');
-    cy.reload();
-    dueDateInput().should('have.value', firstDate);
+      dueDateInput().should('have.value', '').type(firstDate);
+      cy.get('[data-cy="clear-task-due-date"]').should('be.enabled');
+      cy.reload();
+      dueDateInput().should('have.value', firstDate);
 
-    dueDateInput().type(revisedDate);
-    dueDateInput().should('have.value', revisedDate).and('be.enabled');
-    cy.reload();
-    dueDateInput().should('have.value', revisedDate);
+      dueDateInput().type(revisedDate);
+      dueDateInput().should('have.value', revisedDate).and('be.enabled');
+      cy.reload();
+      dueDateInput().should('have.value', revisedDate);
 
-    cy.contains('button', 'Clear due date').click();
-    dueDateInput().should('have.value', '').and('be.enabled');
-    cy.reload();
-    dueDateInput().should('have.value', '');
-    cy.contains('button', 'Clear due date').should('not.exist');
-    closeTaskDetails();
-    cy.contains(taskCard, title).should('contain.text', 'Due: Not set');
+      cy.get('[data-cy="clear-task-due-date"]').click();
+      dueDateInput().should('have.value', '').and('be.enabled');
+      cy.reload();
+      dueDateInput().should('have.value', '');
+      cy.get('[data-cy="clear-task-due-date"]').should('not.exist');
+      closeTaskDetails();
+      cy.get(taskCard(taskId)).should('contain.text', 'Due: Not set');
+    });
   });
 
   describe('Status columns', () => {
@@ -165,7 +182,7 @@ describe('Tasks', () => {
     }
 
     function expectColumnOrder(names) {
-      cy.get(`${columnHeader} h2`).should(headings => {
+      cy.get('[data-cy="status-column-name"]').should(headings => {
         expect([...headings].map(heading => heading.textContent)).to.deep.equal(names);
       });
     }
@@ -181,66 +198,74 @@ describe('Tasks', () => {
       const title = 'Verify the deployment';
 
       cy.visit(viewPath);
-      column('Done').contains('button', '+ Add task').click();
-      cy.get(taskDetails).within(() => {
-        cy.get('input[placeholder="What needs doing?"]').type(title);
-        cy.contains('button', 'Create task').click();
-      });
+      cy.intercept('POST', '**/tasks').as('createTask');
+      column(statusIds.Done).find('[data-cy="add-column-task"]').click();
+      cy.get('[data-cy="task-title"]').type(title);
+      cy.get('[data-cy="create-task"]').click();
 
-      column('Done').contains(taskCard, title).should('be.visible');
-      cy.reload();
-      column('Done').contains(taskCard, title).should('be.visible');
+      cy.wait('@createTask').then(({response}) => {
+        const {id} = response.body;
+        column(statusIds.Done).find(taskCard(id)).find('[data-cy="task-card-title"]')
+          .should('be.visible').and('have.text', title);
+        cy.reload();
+        column(statusIds.Done).find(taskCard(id)).should('be.visible');
+      });
     });
 
     it('moves a task by dragging it to a different column', () => {
       const title = 'Review the pull request';
 
-      createTask(boardId, title, {statusId: statusIds['To Do']});
-      cy.visit(viewPath);
+      createTask(boardId, title, {statusId: statusIds['To Do']}).then(({id: taskId}) => {
+        cy.visit(viewPath);
 
-      cy.window().then(win => {
-        const dragEvent = {eventConstructor: 'DragEvent', dataTransfer: new win.DataTransfer()};
-        column('To Do').contains(taskCard, title).trigger('dragstart', dragEvent);
-        column('Done').trigger('dragenter', dragEvent);
-        column('Done').trigger('dragover', dragEvent);
-        column('Done').contains(taskCard, title).should('be.visible');
-        column('Done').trigger('drop', dragEvent);
+        cy.window().then(win => {
+          const dragEvent = {eventConstructor: 'DragEvent', dataTransfer: new win.DataTransfer()};
+          column(statusIds['To Do']).find(taskCard(taskId)).trigger('dragstart', dragEvent);
+          column(statusIds.Done).trigger('dragenter', dragEvent);
+          column(statusIds.Done).trigger('dragover', dragEvent);
+          column(statusIds.Done).find(taskCard(taskId)).should('be.visible');
+          column(statusIds.Done).trigger('drop', dragEvent);
+        });
+
+        column(statusIds.Done).find(taskCard(taskId)).should('contain.text', 'Done');
+        column(statusIds['To Do']).find(taskCard(taskId)).should('not.exist');
+        cy.reload();
+        column(statusIds.Done).find(taskCard(taskId)).should('be.visible');
+        column(statusIds['To Do']).find(taskCard(taskId)).should('not.exist');
       });
-
-      column('Done').contains(taskCard, title).should('contain.text', 'Done');
-      column('To Do').contains(taskCard, title).should('not.exist');
-      cy.reload();
-      column('Done').contains(taskCard, title).should('be.visible');
-      column('To Do').contains(taskCard, title).should('not.exist');
     });
 
     it('reorders status columns across views and keeps their tasks', () => {
       const title = 'Review the release notes';
       const orderedColumns = ['Done', 'Backlog', 'To Do', 'In Progress', 'Unassigned'];
-      createTask(boardId, title, {statusId: statusIds.Done});
-      createTask(boardId, 'Triage incoming work');
-      createBoardView(boardId, {name: 'Sprint', position: 1});
-      cy.intercept('PUT', '**/status-order').as('reorderStatuses');
-      cy.intercept('PATCH', '**/tasks/*').as('moveTask');
-      cy.visit(viewPath);
-      expectColumnOrder(['Backlog', 'To Do', 'In Progress', 'Done', 'Unassigned']);
-      column('Unassigned').find(columnHeader).should('have.attr', 'draggable', 'false');
-
-      dragStatus('Done', 'Backlog');
-
-      cy.wait('@reorderStatuses').then(({request, response}) => {
-        expect(request.body).to.deep.equal({statusIds: orderedColumns.slice(0, -1).map(name => statusIds[name])});
-        expect(response.statusCode).to.equal(200);
+      let taskId;
+      createTask(boardId, title, {statusId: statusIds.Done}).then(({id}) => {
+        taskId = id;
       });
-      expectColumnOrder(orderedColumns);
-      column('Done').contains(taskCard, title).should('be.visible');
-      cy.get('@moveTask.all').should('have.length', 0);
+      createTask(boardId, 'Triage incoming work');
+      createBoardView(boardId, {name: 'Sprint', position: 1}).then(({id: sprintId}) => {
+        cy.intercept('PUT', '**/status-order').as('reorderStatuses');
+        cy.intercept('PATCH', '**/tasks/*').as('moveTask');
+        cy.visit(viewPath);
+        expectColumnOrder(['Backlog', 'To Do', 'In Progress', 'Done', 'Unassigned']);
+        column('unassigned').find(columnHeader).should('have.attr', 'draggable', 'false');
 
-      cy.reload();
-      expectColumnOrder(orderedColumns);
-      cy.contains('[data-cy="view-link"]', 'Sprint').click();
-      expectColumnOrder(orderedColumns);
-      column('Done').contains(taskCard, title).should('be.visible');
+        dragStatus(statusIds.Done, statusIds.Backlog);
+
+        cy.wait('@reorderStatuses').then(({request, response}) => {
+          expect(request.body).to.deep.equal({statusIds: orderedColumns.slice(0, -1).map(name => statusIds[name])});
+          expect(response.statusCode).to.equal(200);
+        });
+        expectColumnOrder(orderedColumns);
+        column(statusIds.Done).find(taskCard(taskId)).should('be.visible');
+        cy.get('@moveTask.all').should('have.length', 0);
+
+        cy.reload();
+        expectColumnOrder(orderedColumns);
+        cy.get(`[data-cy="view-tab"][data-view-id="${sprintId}"]`).find('[data-cy="view-link"]').click();
+        expectColumnOrder(orderedColumns);
+        column(statusIds.Done).find(taskCard(taskId)).should('be.visible');
+      });
     });
 
     it('shows a rejected reorder and lets the user retry', () => {
@@ -251,90 +276,95 @@ describe('Tasks', () => {
       }).as('rejectStatusOrder');
       cy.visit(viewPath);
 
-      dragStatus('Done', 'Backlog');
+      dragStatus(statusIds.Done, statusIds.Backlog);
       cy.wait('@rejectStatusOrder');
-      cy.contains('[role="alert"]', 'The status list changed.').should('be.visible');
+      cy.get('[data-cy="status-order-error"]').should('be.visible').and('have.text', 'The status list changed.');
       expectColumnOrder(['Backlog', 'To Do', 'In Progress', 'Done']);
 
-      dragStatus('Done', 'Backlog');
+      dragStatus(statusIds.Done, statusIds.Backlog);
       cy.wait('@retryStatusOrder').its('response.statusCode').should('eq', 200);
       expectColumnOrder(['Done', 'Backlog', 'To Do', 'In Progress']);
-      cy.contains('[role="alert"]', 'The status list changed.').should('not.exist');
+      cy.get('[data-cy="status-order-error"]').should('not.exist');
     });
 
     it('waits for a pending column reorder before loading another view', () => {
       let releaseSave;
-      createBoardView(boardId, {name: 'Sprint', position: 1}).then(({id}) => {
-        cy.intercept('GET', `**/views/${id}/tasks`).as('sprintTasks');
-      });
-      cy.intercept('PUT', '**/status-order', () => new Cypress.Promise(resolve => {
-        releaseSave = resolve;
-      })).as('reorderStatuses');
-      cy.visit(viewPath);
+      createBoardView(boardId, {name: 'Sprint', position: 1}).then(({id: sprintId}) => {
+        cy.intercept('GET', `**/views/${sprintId}/tasks`).as('sprintTasks');
+        cy.intercept('PUT', '**/status-order', () => new Cypress.Promise(resolve => {
+          releaseSave = resolve;
+        })).as('reorderStatuses');
+        cy.visit(viewPath);
 
-      dragStatus('Backlog', 'Done', 'after');
+        dragStatus(statusIds.Backlog, statusIds.Done, 'after');
 
-      cy.contains('[role="status"]', 'Saving status column order...').should('be.visible');
-      column('To Do').find(columnHeader).should('have.attr', 'draggable', 'false');
-      cy.contains('[data-cy="view-link"]', 'Sprint').click();
-      cy.get('[data-cy="view-heading"]').should('have.text', 'Sprint');
-      cy.contains('[role="status"]', 'Loading tasks...').should('be.visible');
-      cy.get('@sprintTasks.all').should('have.length', 0);
-      cy.wrap(null).should(() => expect(releaseSave).to.be.a('function')).then(() => releaseSave());
+        cy.get('[data-cy="status-order-saving"]').should('be.visible').and('have.text', 'Saving status column order...');
+        column(statusIds['To Do']).find(columnHeader).should('have.attr', 'draggable', 'false');
+        cy.get(`[data-cy="view-tab"][data-view-id="${sprintId}"]`).find('[data-cy="view-link"]').click();
+        cy.get('[data-cy="view-heading"]').should('have.text', 'Sprint');
+        cy.get('[data-cy="tasks-loading"]').should('be.visible').and('have.text', 'Loading tasks...');
+        cy.get('@sprintTasks.all').should('have.length', 0);
+        cy.wrap(null).should(() => expect(releaseSave).to.be.a('function')).then(() => releaseSave());
 
-      cy.wait('@reorderStatuses').then(({request, response}) => {
-        expect(request.body).to.deep.equal({
-          statusIds: ['To Do', 'In Progress', 'Done', 'Backlog'].map(name => statusIds[name]),
+        cy.wait('@reorderStatuses').then(({request, response}) => {
+          expect(request.body).to.deep.equal({
+            statusIds: ['To Do', 'In Progress', 'Done', 'Backlog'].map(name => statusIds[name]),
+          });
+          expect(response.statusCode).to.equal(200);
         });
-        expect(response.statusCode).to.equal(200);
+        cy.wait('@sprintTasks');
+        expectColumnOrder(['To Do', 'In Progress', 'Done', 'Backlog']);
+        column(statusIds['To Do']).find(columnHeader).should('have.attr', 'draggable', 'true');
       });
-      cy.wait('@sprintTasks');
-      expectColumnOrder(['To Do', 'In Progress', 'Done', 'Backlog']);
-      column('To Do').find(columnHeader).should('have.attr', 'draggable', 'true');
     });
 
     it('filters out a task after its status changes in a saved view', () => {
       const title = 'Publish the release';
       const remainingTitle = 'Update the release checklist';
 
-      createTask(boardId, title, {statusId: statusIds['To Do']});
-      createTask(boardId, remainingTitle, {statusId: statusIds['To Do']});
-      replaceViewFilterRules(viewId, [{field: 'STATUS', operator: 'IN', values: [String(statusIds['To Do'])]}]);
-      cy.visit(viewPath);
+      let taskId;
+      createTask(boardId, title, {statusId: statusIds['To Do']}).then(({id}) => {
+        taskId = id;
+      });
+      createTask(boardId, remainingTitle, {statusId: statusIds['To Do']}).then(({id: remainingTaskId}) => {
+        replaceViewFilterRules(viewId, [{field: 'STATUS', operator: 'IN', values: [String(statusIds['To Do'])]}]);
+        cy.visit(viewPath);
 
-      column('To Do').contains(taskCard, title).click();
-      statusSelect().select('Done');
-      statusSelect().should('have.value', String(statusIds.Done)).and('be.enabled');
-      closeTaskDetails();
-      cy.contains(taskCard, remainingTitle).should('be.visible');
-      cy.contains(taskCard, title).should('not.exist');
+        column(statusIds['To Do']).find(taskCard(taskId)).click();
+        statusSelect().select(String(statusIds.Done));
+        statusSelect().should('have.value', String(statusIds.Done)).and('be.enabled');
+        closeTaskDetails();
+        cy.get(taskCard(remainingTaskId)).should('be.visible');
+        cy.get(taskCard(taskId)).should('not.exist');
 
-      cy.reload();
-      cy.contains(taskCard, remainingTitle).should('be.visible');
-      cy.contains(taskCard, title).should('not.exist');
+        cy.reload();
+        cy.get(taskCard(remainingTaskId)).should('be.visible');
+        cy.get(taskCard(taskId)).should('not.exist');
+      });
     });
 
     it('changes and clears a task status from its details', () => {
       const title = 'Prepare the release checklist';
 
-      createTask(boardId, title, {statusId: statusIds['To Do']});
-      cy.visit(viewPath);
-      column('To Do').contains(taskCard, title).click();
+      createTask(boardId, title, {statusId: statusIds['To Do']}).then(({id: taskId}) => {
+        cy.visit(viewPath);
+        column(statusIds['To Do']).find(taskCard(taskId)).click();
 
-      statusSelect().should('have.value', String(statusIds['To Do'])).select('Done');
-      statusSelect().should('have.value', String(statusIds.Done)).and('be.enabled');
-      closeTaskDetails();
-      column('Done').contains(taskCard, title).should('be.visible');
+        statusSelect().should('have.value', String(statusIds['To Do'])).select(String(statusIds.Done));
+        statusSelect().should('have.value', String(statusIds.Done)).and('be.enabled');
+        closeTaskDetails();
+        column(statusIds.Done).find(taskCard(taskId)).should('be.visible');
 
-      cy.reload();
-      column('Done').contains(taskCard, title).click();
-      statusSelect().should('have.value', String(statusIds.Done)).select('Unassigned');
-      statusSelect().should('have.value', 'unassigned').and('be.enabled');
-      closeTaskDetails();
-      column('Unassigned').contains(taskCard, title).should('be.visible');
+        cy.reload();
+        column(statusIds.Done).find(taskCard(taskId)).click();
+        statusSelect().should('have.value', String(statusIds.Done)).select('unassigned');
+        statusSelect().should('have.value', 'unassigned').and('be.enabled');
+        closeTaskDetails();
+        column('unassigned').find(taskCard(taskId)).should('be.visible');
 
-      cy.reload();
-      column('Unassigned').contains(taskCard, title).should('be.visible');
+        cy.reload();
+        column('unassigned').find(taskCard(taskId)).should('be.visible');
+      });
     });
   });
 });

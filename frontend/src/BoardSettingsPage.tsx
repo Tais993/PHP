@@ -53,20 +53,22 @@ function BoardSettingsForm({board, onSave}: Readonly<BoardSettingsFormProps>) {
         <Paper withBorder p="lg">
             <form aria-label="Board settings" onSubmit={submit}>
                 <Stack>
-                    {error && <Alert color="red" role="alert">{error}</Alert>}
+                    {error && <Alert color="red" role="alert" data-cy="board-settings-error">{error}</Alert>}
                     <TextInput
                         label="Title"
                         name="title"
+                        data-cy="board-settings-title"
                         value={title}
                         onChange={event => edit({title: event.currentTarget.value})}
                         required
                         maxLength={255}
-                        error={titleError}
+                        error={titleError && <span data-cy="board-title-error">{titleError}</span>}
                         disabled={saving}
                     />
                     <Textarea
                         label="Description"
                         name="description"
+                        data-cy="board-settings-description"
                         value={description}
                         onChange={event => edit({description: event.currentTarget.value})}
                         minRows={4}
@@ -75,8 +77,9 @@ function BoardSettingsForm({board, onSave}: Readonly<BoardSettingsFormProps>) {
                         disabled={saving}
                     />
                     <Group justify="space-between">
-                        <Text role="status" size="sm">{saved && 'Board settings saved.'}</Text>
-                        <Button type="submit" loading={saving} disabled={saving || Boolean(titleError) || !hasChanges}>
+                        <Text role="status" size="sm" data-cy="board-settings-saved">{saved && 'Board settings saved.'}</Text>
+                        <Button type="submit" data-cy="save-board-settings" loading={saving}
+                                disabled={saving || Boolean(titleError) || !hasChanges}>
                             Save changes
                         </Button>
                     </Group>
@@ -104,7 +107,7 @@ export default function BoardSettingsPage() {
                 <Group justify="space-between">
                     <Title order={1} size="h2">Board settings</Title>
                     {board && (
-                        <Button variant="default" component={Link} to={`/boards/${board.id}`}>
+                        <Button variant="default" component={Link} to={`/boards/${board.id}`} data-cy="back-to-board">
                             Back to board
                         </Button>
                     )}

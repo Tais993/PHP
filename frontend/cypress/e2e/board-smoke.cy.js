@@ -35,7 +35,8 @@ describe('Board smoke test', () => {
       createdBoardUrl = `${request.url}/${boardId}`;
       const boardPath = `/boards/${boardId}`;
 
-      cy.contains('[data-cy="board-link"]', boardTitle).click();
+      cy.get(`[data-cy="board-link"][data-board-id="${boardId}"]`)
+        .should('have.text', boardTitle).click();
       cy.location('pathname').should('eq', boardPath);
     });
 
@@ -46,7 +47,7 @@ describe('Board smoke test', () => {
     cy.wait('@createView').then(({ response }) => {
       const { boardId, id: viewId } = response.body;
       viewPath = `/boards/${boardId}/views/${viewId}`;
-      cy.contains('[data-cy="view-link"]', viewName).click();
+      cy.get(`[data-cy="view-tab"][data-view-id="${viewId}"]`).find('[data-cy="view-link"]').click();
       cy.location('pathname').should('eq', viewPath);
     });
     cy.get('[data-cy="view-heading"]').should('have.text', viewName);
@@ -60,7 +61,7 @@ describe('Board smoke test', () => {
       const taskId = response.body.id;
       createdTaskUrl = `${request.url}/${taskId}`;
 
-      cy.contains('[data-cy="task-card"]', taskTitle).click();
+      cy.get(`[data-cy="task-card"][data-task-id="${taskId}"]`).click();
       cy.location('pathname').should('eq', `${viewPath}/tasks/${taskId}`);
     });
     cy.get('[data-cy="task-detail-title"]').should('have.text', taskTitle).and('be.visible');

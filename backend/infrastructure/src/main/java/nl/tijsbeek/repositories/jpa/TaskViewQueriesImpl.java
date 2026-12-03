@@ -1,7 +1,5 @@
 package nl.tijsbeek.repositories.jpa;
 
-import nl.tijsbeek.entities.BoardJPA;
-import nl.tijsbeek.entities.BoardStatusJPA;
 import nl.tijsbeek.entities.BoardView;
 import nl.tijsbeek.entities.FilterRule;
 import nl.tijsbeek.entities.FilterRule.FilterOperator;
@@ -51,8 +49,7 @@ public class TaskViewQueriesImpl implements TaskViewQueries {
         parameters.add(view.getBoardId());
         StringBuilder query = new StringBuilder("""
                 SELECT task.id, task.board_id, task.title, task.description, task.created_at, task.due_date,
-                       status.id AS status_id, status.board_id AS status_board_id,
-                       status.name AS status_name, status.position AS status_position
+                       task.status AS status_id
                 FROM task
                 LEFT JOIN board_status status ON task.status = status.id
                 WHERE task.board_id = ?
@@ -128,20 +125,6 @@ public class TaskViewQueriesImpl implements TaskViewQueries {
 
     @Contract("_, _ -> new")
     private @NonNull TaskJPA mapTask(@NonNull ResultSet resultSet, int rowNumber) throws SQLException {
-        Long statusId = resultSet.getObject("status_id", Long.class);
-        BoardStatusJPA status = null;
-
-        if (statusId != null) {
-            BoardJPA board = new BoardJPA();
-            board.setId(resultSet.getLong("status_board_id"));
-            status = new BoardStatusJPA(
-                    statusId,
-                    board,
-                    resultSet.getString("status_name"),
-                    resultSet.getInt("status_position")
-            );
-        }
-
         return new TaskJPA(
                 resultSet.getLong("id"),
                 resultSet.getLong("board_id"),
@@ -149,7 +132,7 @@ public class TaskViewQueriesImpl implements TaskViewQueries {
                 resultSet.getString("description"),
                 resultSet.getObject("created_at", LocalDateTime.class),
                 resultSet.getObject("due_date", LocalDateTime.class),
-                status
+                resultSet.getObject("status_id", Long.class)
         );
     }
 }

@@ -4,6 +4,7 @@ import nl.tijsbeek.exceptions.DomainValidationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.stream.Stream;
 
@@ -62,11 +63,53 @@ class TaskTest {
                 () -> task.setBoardId(2L)).getField());
         assertEquals(1L, task.getBoardId());
         assertSame(status, task.getStatus());
+        assertEquals(10L, task.getStatusId());
 
         task.setStatus(null);
         task.setBoardId(2L);
         assertEquals(2L, task.getBoardId());
         assertNull(task.getStatus());
+        assertNull(task.getStatusId());
+    }
+
+    @Test
+    void taskCanBeConstructedWithOnlyStatusIdAndChangedWithBoardStatus() {
+        Task task = new Task(1L, "Title", "", null, 10L);
+        assertEquals(10L, task.getStatusId());
+        assertNull(task.getStatus());
+        assertEquals("boardId", assertThrows(DomainValidationException.class,
+                () -> task.setBoardId(2L)).getField());
+
+        BoardStatus otherBoardStatus = new BoardStatus(20L, 2L, "To do", 0);
+        assertEquals("status", assertThrows(DomainValidationException.class,
+                () -> task.setStatus(otherBoardStatus)).getField());
+        assertEquals(10L, task.getStatusId());
+
+        BoardStatus newStatus = new BoardStatus(30L, 1L, "Done", 1);
+        task.setStatus(newStatus);
+        assertEquals(30L, task.getStatusId());
+        assertSame(newStatus, task.getStatus());
+
+        task.setStatus(null);
+        assertNull(task.getStatusId());
+        assertNull(task.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {0L, -1L})
+    void nonPositiveStatusIdsAreRejectedOnConstructionAndAssignment(long statusId) {
+        BoardStatus invalidStatus = new BoardStatus(statusId, 1L, "To do", 0);
+        assertEquals("status", assertThrows(DomainValidationException.class,
+                () -> new Task(9L, 1L, "Title", "", null, null, statusId)).getField());
+        assertEquals("status", assertThrows(DomainValidationException.class,
+                () -> new Task(1L, "Title", "", null, invalidStatus)).getField());
+
+        BoardStatus originalStatus = new BoardStatus(10L, 1L, "To do", 0);
+        Task task = new Task(1L, "Title", "", null, originalStatus);
+        assertEquals("status", assertThrows(DomainValidationException.class,
+                () -> task.setStatus(invalidStatus)).getField());
+        assertEquals(10L, task.getStatusId());
+        assertSame(originalStatus, task.getStatus());
     }
 
     private static Stream<String> invalidTitles() {

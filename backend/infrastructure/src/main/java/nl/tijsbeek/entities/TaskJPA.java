@@ -32,23 +32,22 @@ public class TaskJPA {
     @Column(name = "due_date")
     private LocalDateTime dueDate;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "status")
-    private BoardStatusJPA status;
+    @Column(name = "status")
+    private Long statusId;
 
     public TaskJPA() {
         // Required by JPA
     }
 
     public TaskJPA(Long id, Long boardId, String title, String description,
-                   LocalDateTime createdAt, LocalDateTime dueDate, BoardStatusJPA status) {
+                   LocalDateTime createdAt, LocalDateTime dueDate, Long statusId) {
         this.id = id;
         this.boardId = boardId;
         this.title = title;
         this.description = description;
         this.createdAt = createdAt;
         this.dueDate = dueDate;
-        this.status = status;
+        this.statusId = statusId;
     }
 
     public Long getId() {
@@ -75,7 +74,7 @@ public class TaskJPA {
         return dueDate;
     }
 
-    public BoardStatusJPA getStatus() {
-        return status;
+    public Long getStatusId() {
+        return statusId;
     }
 }

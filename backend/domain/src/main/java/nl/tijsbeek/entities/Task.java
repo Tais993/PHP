@@ -14,20 +14,41 @@ public class Task {
     private String description;
     private final LocalDateTime createdAt;
     private LocalDateTime dueDate;
-    private BoardStatus status;
+
+    private Long statusId;
+    private BoardStatus statusDetails;
+
+    public Task(Long boardId, String title, String description, LocalDateTime dueDate) {
+        this(boardId, title, description, dueDate, null);
+    }
 
     public Task(Long boardId, String title, String description, LocalDateTime dueDate, BoardStatus status) {
         this(null, boardId, title, description, null, dueDate, status);
     }
 
+    public Task(Long boardId, String title, String description, LocalDateTime dueDate, long statusId) {
+        this(null, boardId, title, description, null, dueDate, statusId);
+    }
+
     public Task(Long id, Long boardId, String title, String description, LocalDateTime createdAt, LocalDateTime dueDate, BoardStatus status) {
+        this(id, boardId, title, description, createdAt, dueDate);
+        this.statusDetails = requireValidStatus(boardId, status);
+        this.statusId = requireValidStatusId(status == null ? null : status.getId());
+    }
+
+    /** Creates a task by status ID. Persistence checks that the status belongs to the task's board. */
+    public Task(Long id, Long boardId, String title, String description, LocalDateTime createdAt, LocalDateTime dueDate, long statusId) {
+        this(id, boardId, title, description, createdAt, dueDate);
+        this.statusId = requireValidStatusId(statusId);
+    }
+
+    private Task(Long id, Long boardId, String title, String description, LocalDateTime createdAt, LocalDateTime dueDate) {
         this.id = id;
         this.boardId = requireValidBoardId(boardId);
         this.title = requireValidTitle(title);
         this.description = requireValidDescription(description);
         this.createdAt = createdAt;
         this.dueDate = dueDate;
-        this.status = requireValidStatus(boardId, status, "status");
     }
 
 
@@ -56,13 +77,24 @@ public class Task {
         return description;
     }
 
-    private static BoardStatus requireValidStatus(Long boardId, BoardStatus status, String field) {
+    private static BoardStatus requireValidStatus(Long boardId, BoardStatus status) {
         if (status != null && !Objects.equals(boardId, status.getBoardId())) {
-            throw new DomainValidationException(field, "Task status must belong to the task's board");
+            throw new DomainValidationException("status", "Task status must belong to the task's board");
         }
+
+        if (status != null && status.getId() == null) {
+            throw new DomainValidationException("status", "Task status ID is required");
+        }
+
         return status;
     }
 
+    private static Long requireValidStatusId(Long statusId) {
+        if (statusId != null && statusId <= 0) {
+            throw new DomainValidationException("status", "Task status ID must be positive");
+        }
+        return statusId;
+    }
 
     public Long getId() {
         return id;
@@ -73,7 +105,10 @@ public class Task {
     }
 
     public void setBoardId(Long boardId) {
-        requireValidStatus(requireValidBoardId(boardId), status, "boardId");
+        requireValidBoardId(boardId);
+        if (statusId != null && !Objects.equals(this.boardId, boardId)) {
+            throw new DomainValidationException("boardId", "Task status must belong to the task's board");
+        }
         this.boardId = boardId;
     }
 
@@ -105,11 +140,18 @@ public class Task {
         this.dueDate = dueDate;
     }
 
+    /** Returns the expanded status when available. An ID-only assignment has no status details. */
     public BoardStatus getStatus() {
-        return status;
+        return statusDetails;
     }
 
     public void setStatus(BoardStatus status) {
-        this.status = requireValidStatus(boardId, status, "status");
+        BoardStatus validStatus = requireValidStatus(boardId, status);
+        this.statusId = requireValidStatusId(validStatus == null ? null : validStatus.getId());
+        this.statusDetails = validStatus;
+    }
+
+    public Long getStatusId() {
+        return statusId;
     }
 }

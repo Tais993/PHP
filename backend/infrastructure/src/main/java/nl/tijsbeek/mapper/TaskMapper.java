@@ -1,16 +1,28 @@
 package nl.tijsbeek.mapper;
 
-import nl.tijsbeek.entities.BoardStatusJPA;
+import nl.tijsbeek.entities.BoardStatus;
 import nl.tijsbeek.entities.Task;
 import nl.tijsbeek.entities.TaskJPA;
 import org.jspecify.annotations.NonNull;
-import org.springframework.lang.Contract;
+import org.jspecify.annotations.Nullable;
 
 public class TaskMapper {
     private TaskMapper() {}
 
-    @Contract("_ -> new")
-    public static @NonNull Task toDomain(@NonNull TaskJPA entity) {
+    public static @NonNull Task toDomain(@NonNull TaskJPA entity, @Nullable BoardStatus status) {
+        Long statusId = entity.getStatusId();
+        if (status == null && statusId != null) {
+            return new Task(
+                    entity.getId(),
+                    entity.getBoardId(),
+                    entity.getTitle(),
+                    entity.getDescription(),
+                    entity.getCreatedAt(),
+                    entity.getDueDate(),
+                    statusId
+            );
+        }
+
         return new Task(
                 entity.getId(),
                 entity.getBoardId(),
@@ -18,12 +30,11 @@ public class TaskMapper {
                 entity.getDescription(),
                 entity.getCreatedAt(),
                 entity.getDueDate(),
-                entity.getStatus() == null ? null : BoardStatusMapper.toDomain(entity.getStatus())
+                status
         );
     }
 
-    @Contract("_, _ -> new")
-    public static @NonNull TaskJPA toJpa(@NonNull Task task, BoardStatusJPA status) {
+    public static @NonNull TaskJPA toJpa(@NonNull Task task) {
         return new TaskJPA(
                 task.getId(),
                 task.getBoardId(),
@@ -31,7 +42,7 @@ public class TaskMapper {
                 task.getDescription(),
                 task.getCreatedAt(),
                 task.getDueDate(),
-                status
+                task.getStatusId()
         );
     }
 }

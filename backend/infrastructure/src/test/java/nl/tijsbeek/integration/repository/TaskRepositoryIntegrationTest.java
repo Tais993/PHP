@@ -37,7 +37,7 @@ class TaskRepositoryIntegrationTest extends IntegrationTestBase {
     void saveTaskWithoutStatus_ThenFindById_ReturnsPersistedTask() {
         // Arrange
         Board board = createBoard("BoardOne");
-        Task task = new Task(board.getId(), "TaskOne", "Task one for testing", null, null);
+        Task task = new Task(board.getId(), "TaskOne", "Task one for testing", null);
 
         // Act
         Task savedTask = taskRepository.save(task);
@@ -51,19 +51,24 @@ class TaskRepositoryIntegrationTest extends IntegrationTestBase {
         assertThat(foundTask.getDescription()).isEqualTo("Task one for testing");
         assertThat(foundTask.getCreatedAt()).isNotNull();
         assertThat(foundTask.getStatus()).isNull();
+        assertThat(foundTask.getStatusId()).isNull();
     }
 
     @Test
-    void saveTaskWithExistingStatus_ThenFindById_ReturnsPersistedStatus() {
+    void saveTaskWithStatusId_ThenFindById_ReturnsPersistedStatus() {
         // Arrange
         Board board = createBoard("BoardOne");
         BoardStatus status = board.getStatuses().get(0);
+        Task task = new Task(board.getId(), "TaskOne", "Description for TaskOne", null, status.getId());
 
         // Act
-        Task savedTask = saveTask(board, "TaskOne", status);
+        Task savedTask = taskRepository.save(task);
         Task foundTask = taskRepository.findById(savedTask.getId()).orElseThrow();
 
         // Assert
+        assertThat(savedTask.getStatusId()).isEqualTo(status.getId());
+        assertThat(savedTask.getStatus()).isNull();
+        assertThat(foundTask.getStatusId()).isEqualTo(status.getId());
         assertThat(foundTask.getStatus()).isNotNull();
         assertThat(foundTask.getStatus().getId()).isEqualTo(status.getId());
         assertThat(foundTask.getStatus().getName()).isEqualTo("To do");
@@ -177,10 +182,12 @@ class TaskRepositoryIntegrationTest extends IntegrationTestBase {
         task.setStatus(newStatus);
 
         // Act
-        taskRepository.save(task);
+        Task updatedTask = taskRepository.save(task);
         Task foundTask = taskRepository.findById(task.getId()).orElseThrow();
 
         // Assert
+        assertThat(updatedTask.getStatusId()).isEqualTo(newStatus.getId());
+        assertThat(updatedTask.getStatus().getId()).isEqualTo(newStatus.getId());
         assertThat(foundTask.getStatus().getId()).isEqualTo(newStatus.getId());
         assertThat(foundTask.getStatus().getName()).isEqualTo("Done");
         assertThat(foundTask.getStatus().getPosition()).isEqualTo(1);
@@ -281,26 +288,25 @@ class TaskRepositoryIntegrationTest extends IntegrationTestBase {
     void saveTask_WithMissingStatus_ThrowsDataIntegrityViolationException() {
         // Arrange
         Board board = createBoard("BoardOne");
-        BoardStatus missingStatus = new BoardStatus(Long.MAX_VALUE, board.getId(), "Missing status", 0);
-        Task task = new Task(board.getId(), "TaskOne", "Task with missing status", null, missingStatus);
+        Task task = new Task(board.getId(), "TaskOne", "Task with missing status", null, Long.MAX_VALUE);
 
         // Act & Assert
         assertThatThrownBy(() -> taskRepository.save(task))
-                .isInstanceOf(DataIntegrityViolationException.class);
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("task_board_status_fk");
         assertThat(taskRepository.findAll()).isEmpty();
     }
 
     @Test
-    void insertTask_WithStatusFromAnotherBoard_RejectsTask() {
+    void saveTask_WithStatusIdFromAnotherBoard_RejectsTask() {
         // Arrange
         Long firstBoardId = createBoard("BoardOne").getId();
         Board secondBoard = createBoard("BoardTwo");
-        Long wrongStatusId = secondBoard.getStatuses().get(0).getId();
+        Long statusId = secondBoard.getStatuses().get(0).getId();
+        Task task = new Task(firstBoardId, "TaskOne", "Wrong board status", null, statusId);
 
         // Act & Assert
-        assertThatThrownBy(() -> jdbcTemplate.update(
-                "INSERT INTO task (board_id, title, description, status) VALUES (?, ?, ?, ?)",
-                firstBoardId, "TaskOne", "Wrong board status", wrongStatusId))
+        assertThatThrownBy(() -> taskRepository.save(task))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("task_board_status_fk");
         assertThat(taskRepository.findAll()).isEmpty();

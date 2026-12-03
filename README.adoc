@@ -151,13 +151,14 @@ From the `backend/` directory:
 gradlew.bat :web:bootRun
 ----
 
-The `local` profile automatically starts PostgreSQL using `compose.dev.yaml` via Spring Boot Docker Compose integration. The backend listens at `http://localhost:8080/api`.
+The `local` profile automatically starts PostgreSQL using `compose.dev.yaml` via Spring Boot Docker Compose integration. Docker assigns an available localhost port, and Spring Boot discovers it automatically. The backend listens at `http://localhost:8080/api`.
 
 Alternatively, run the development database independently from the repository root:
 
 [source,bash]
 ----
 docker compose -f compose.dev.yaml up -d
+docker compose -f compose.dev.yaml port postgres 5432
 ----
 
 ==== 2. Start the Frontend

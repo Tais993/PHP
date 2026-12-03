@@ -52,13 +52,14 @@ jobs:
         env:
           VITE_COVERAGE: 'true'
           FRONTEND_ORIGINS: http://localhost:5173
-          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5434/homepage
           SPRING_DATASOURCE_USERNAME: homepage
           SPRING_DATASOURCE_PASSWORD: homepage
         run: |
           docker compose -f ../compose.dev.yaml up -d --wait
-          java -javaagent:../backend/web/build/e2e/jacocoagent.jar=destfile=../backend/build/jacoco/e2e.exec,append=false,includes=nl.tijsbeek.* \
-            -jar ../backend/web/build/e2e/application.jar > "$RUNNER_TEMP/backend.log" 2>&1 &
+          postgres_address=$(docker compose -f ../compose.dev.yaml port postgres 5432)
+          SPRING_DATASOURCE_URL="jdbc:postgresql://${postgres_address}/homepage" \
+            java -javaagent:../backend/web/build/e2e/jacocoagent.jar=destfile=../backend/build/jacoco/e2e.exec,append=false,includes=nl.tijsbeek.* \
+              -jar ../backend/web/build/e2e/application.jar > "$RUNNER_TEMP/backend.log" 2>&1 &
           backend_pid=$!
           npm run dev > "$RUNNER_TEMP/frontend.log" 2>&1 &
           frontend_pid=$!

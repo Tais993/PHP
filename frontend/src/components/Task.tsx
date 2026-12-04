@@ -1,5 +1,6 @@
 import {type DragEvent, useRef} from 'react';
 import {Badge, Button, Group, Paper, Stack, Text} from '@mantine/core';
+import {formatDueDate} from './formatDueDate.ts';
 import type {TaskData} from './types/TaskData.ts';
 
 type TaskProps = {
@@ -94,7 +95,7 @@ export function Task({ task, isDragging, onDragStart, onDragEnd, onOpen }: Reado
 
                 <Group justify="space-between" mt="xs">
                     <Text size="xs" fw={600}>
-                        Due: {task.dueDate || 'Not set'}
+                        Due: {formatDueDate(task.dueDate)}
                     </Text>
 
                     <Button ref={openButton} variant="default" size="xs">

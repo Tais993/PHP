@@ -12,6 +12,8 @@ services:
 
     environment:
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      AUTH_SIGNING_KEY: ${AUTH_SIGNING_KEY:-}
+      AUTH_TOKEN_EXPIRY_SECONDS: ${AUTH_TOKEN_EXPIRY_SECONDS:-3600}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/homepage
       SPRING_DATASOURCE_USERNAME: homepage
       SPRING_DATASOURCE_PASSWORD: homepage

@@ -5,6 +5,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.context.support.TestPropertySourceUtils;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
@@ -70,6 +71,31 @@ class WebConfigTest {
         }
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "https://frontend.example, 200",
+            "https://unknown.example, 403"
+    })
+    void allowsAuthorizationPreflightOnlyForConfiguredOrigins(String origin, int expectedStatus) throws Exception {
+        try (AnnotationConfigWebApplicationContext context = context("https://frontend.example")) {
+            ResultActions result = MockMvcBuilders.webAppContextSetup(context).build()
+                    .perform(options("/api/auth/login").contextPath("/api")
+                            .header("Origin", origin)
+                            .header("Access-Control-Request-Method", "POST")
+                            .header("Access-Control-Request-Headers", "authorization, content-type"))
+                    .andExpect(status().is(expectedStatus));
+            if (expectedStatus == 200) {
+                result.andExpect(header().string("Access-Control-Allow-Origin", origin));
+                assertThat(headerTokens(result.andReturn().getResponse().getHeader("Access-Control-Allow-Headers")))
+                        .usingElementComparator(String.CASE_INSENSITIVE_ORDER)
+                        .containsExactlyInAnyOrder("authorization", "content-type");
+            } else {
+                result.andExpect(header().doesNotExist("Access-Control-Allow-Origin"))
+                        .andExpect(header().doesNotExist("Access-Control-Allow-Headers"));
+            }
+        }
+    }
+
     private static List<String> headerTokens(String headerValue) {
         return Arrays.stream(headerValue.split(","))
                 .map(String::trim)
@@ -92,6 +118,11 @@ class WebConfigTest {
 
     @RestController
     static class TestController {
+        @PostMapping("/auth/login")
+        void login() {
+            // Registers the route for the CORS preflight test.
+        }
+
         @GetMapping("/boards")
         String boards() {
             return "[]";

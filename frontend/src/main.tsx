@@ -11,6 +11,9 @@ import Prototype from './prototype/Prototype.tsx'
 import {BoardsProvider} from "./providers/BoardsProvider.tsx"
 import BoardPage from "./BoardPage.tsx";
 import BoardSettingsPage from './BoardSettingsPage.tsx';
+import LoginPage from './LoginPage.tsx';
+import RegisterPage from './RegisterPage.tsx';
+import {AuthProvider} from './providers/AuthProvider.tsx';
 
 function AppLayout() {
     return (
@@ -33,34 +36,39 @@ function AppLayout() {
 createRoot(document.getElementById('root')!).render(
     <StrictMode>
         <MantineProvider>
-            <BrowserRouter>
-                <Routes>
-                    {/* Any normal page shares the same layout */}
-                    <Route element={
-                                <BoardsProvider>
-                                   <AppLayout/>
-                               </BoardsProvider>
-                           }>
-                        {/*For now this routes to the first board, but in the future an unrelated index page will be added*/}
-                        <Route index element={<Navigate to="/boards/1" replace />} />
-                        <Route path="boards/:boardId/settings" element={<BoardSettingsPage/>}/>
-                        <Route path="boards/:boardId" element={<BoardPage/>}>
-                            <Route path="tasks/:taskId"/>
-                            <Route path="views/:boardViewId">
+            <AuthProvider>
+                <BrowserRouter>
+                    <Routes>
+                        {/* Any normal page shares the same layout */}
+                        <Route element={
+                                    <BoardsProvider>
+                                       <AppLayout/>
+                                   </BoardsProvider>
+                               }>
+                            {/*For now this routes to the first board, but in the future an unrelated index page will be added*/}
+                            <Route index element={<Navigate to="/boards/1" replace />} />
+                            <Route path="boards/:boardId/settings" element={<BoardSettingsPage/>}/>
+                            <Route path="boards/:boardId" element={<BoardPage/>}>
                                 <Route path="tasks/:taskId"/>
+                                <Route path="views/:boardViewId">
+                                    <Route path="tasks/:taskId"/>
+                                </Route>
                             </Route>
                         </Route>
-                    </Route>
 
-                    {/* Prototype needs its own layout */}
-                    <Route path="/prototype" element={<Prototype/>}/>
+                        <Route path="login" element={<LoginPage/>}/>
+                        <Route path="register" element={<RegisterPage/>}/>
 
-                    <Route
-                        path="*"
-                        element={<p>Page not found.</p>}
-                    />
-                </Routes>
-            </BrowserRouter>
+                        {/* Prototype needs its own layout */}
+                        <Route path="/prototype" element={<Prototype/>}/>
+
+                        <Route
+                            path="*"
+                            element={<p>Page not found.</p>}
+                        />
+                    </Routes>
+                </BrowserRouter>
+            </AuthProvider>
         </MantineProvider>
     </StrictMode>,
 )

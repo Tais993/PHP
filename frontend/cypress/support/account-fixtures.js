@@ -1,0 +1,27 @@
+export function registerAccount(email, password) {
+  return cy.request({
+    method: 'POST',
+    url: `${Cypress.expose('apiBaseUrl')}/auth/register`,
+    body: {email, password},
+    log: false,
+  }).its('body');
+}
+
+export function observeRegistration(onRegistered) {
+  return cy.intercept({method: 'POST', pathname: '/api/auth/register'}, request => {
+    request.on('response', ({statusCode, body}) => {
+      if (statusCode === 201) {
+        onRegistered(body.accessToken);
+      }
+    });
+  });
+}
+
+export function deleteAccount(accessToken) {
+  return cy.request({
+    method: 'DELETE',
+    url: `${Cypress.expose('apiBaseUrl')}/auth/account`,
+    headers: {Authorization: `Bearer ${accessToken}`},
+    log: false,
+  }).its('status').should('eq', 204);
+}

@@ -10,5 +10,9 @@ export default defineConfig(({ command }) => ({
       extension: ['.ts', '.tsx'],
     }),
   ],
-  server: { port: 5173, strictPort: true },
+  server: {
+    port: 5173,
+    strictPort: true,
+    watch: { ignored: ['**/coverage/**', '**/.nyc_output/**'] },
+  },
 }))

@@ -1,0 +1,45 @@
+package nl.tijsbeek.repositories.domain;
+
+import nl.tijsbeek.entities.Account;
+import nl.tijsbeek.exceptions.DuplicateAccountEmailException;
+import nl.tijsbeek.interfaces.repositories.AccountRepository;
+import nl.tijsbeek.mapper.AccountMapper;
+import nl.tijsbeek.repositories.jpa.AccountJpaRepository;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
+
+@Repository
+public class AccountRepositoryImpl implements AccountRepository {
+    private static final String UNIQUE_EMAIL_CONSTRAINT = "account_email_unique";
+
+    private final AccountJpaRepository jpaRepository;
+
+    public AccountRepositoryImpl(AccountJpaRepository jpaRepository) {
+        this.jpaRepository = jpaRepository;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Account> findByEmail(String email) {
+        return jpaRepository.findByEmail(Account.normalizeEmail(email))
+                .map(AccountMapper::toDomain);
+    }
+
+    @Override
+    @Transactional
+    public Account save(Account account) {
+        try {
+            return AccountMapper.toDomain(jpaRepository.saveAndFlush(AccountMapper.toJpa(account)));
+        } catch (DataIntegrityViolationException exception) {
+            if (exception.getCause() instanceof ConstraintViolationException violation
+                    && UNIQUE_EMAIL_CONSTRAINT.equals(violation.getConstraintName())) {
+                throw new DuplicateAccountEmailException(exception);
+            }
+            throw exception;
+        }
+    }
+}

@@ -26,7 +26,7 @@ public abstract class DatabaseFixture {
     @BeforeEach
     void setUp() {
         jdbcTemplate.execute(
-                "TRUNCATE TABLE task, board RESTART IDENTITY CASCADE"
+                "TRUNCATE TABLE task, board, account RESTART IDENTITY CASCADE"
         );
 
         jdbcTemplate.update(

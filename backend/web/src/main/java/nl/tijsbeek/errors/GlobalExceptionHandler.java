@@ -34,6 +34,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(DuplicateAccountEmailException.class)
+    public ProblemDetail handleDuplicateAccountEmail(DuplicateAccountEmailException exception) {
+        return createProblem(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ProblemDetail handleInvalidCredentials(InvalidCredentialsException exception) {
+        return createProblem(HttpStatus.UNAUTHORIZED, exception.getMessage());
+    }
+
+    @ExceptionHandler(TokenIssuanceUnavailableException.class)
+    public ProblemDetail handleTokenIssuanceUnavailable(TokenIssuanceUnavailableException exception) {
+        return createProblem(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
+    }
+
     private ProblemDetail createProblem(HttpStatus status, String detail) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setType(URI.create("about:blank"));

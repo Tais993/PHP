@@ -57,6 +57,7 @@ jobs:
         run: |
           docker compose -f ../compose.dev.yaml up -d --wait
           postgres_address=$(docker compose -f ../compose.dev.yaml port postgres 5432)
+          AUTH_SIGNING_KEY="$(openssl rand -base64 32)" \
           SPRING_DATASOURCE_URL="jdbc:postgresql://${postgres_address}/homepage" \
             java -javaagent:../backend/web/build/e2e/jacocoagent.jar=destfile=../backend/build/jacoco/e2e.exec,append=false,includes=nl.tijsbeek.* \
               -jar ../backend/web/build/e2e/application.jar > "$RUNNER_TEMP/backend.log" 2>&1 &

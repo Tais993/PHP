@@ -1,0 +1,164 @@
+package nl.tijsbeek.integration.controller;
+
+import nl.tijsbeek.integration.fixtures.IntegrationTestBase;
+import nl.tijsbeek.testing.annotations.IntegrationTest;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.test.context.TestConstructor;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import javax.crypto.spec.SecretKeySpec;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(properties = {
+        "app.auth.signing-key=" + AuthControllerIntegrationTest.SIGNING_KEY,
+        "app.auth.token-expiry-seconds=" + AuthControllerIntegrationTest.EXPIRY_SECONDS
+})
+@IntegrationTest
+@AutoConfigureMockMvc
+@TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
+class AuthControllerIntegrationTest extends IntegrationTestBase {
+    static final String SIGNING_KEY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+    static final int EXPIRY_SECONDS = 900;
+    private static final String EMAIL = "ada@example.com";
+    private static final String PASSWORD = " full-length test password ";
+
+    private final JdbcTemplate jdbcTemplate;
+    private final MockMvc mockMvc;
+    private final ObjectMapper objectMapper;
+
+    AuthControllerIntegrationTest(JdbcTemplate jdbcTemplate, MockMvc mockMvc, ObjectMapper objectMapper) {
+        super(jdbcTemplate);
+        this.jdbcTemplate = jdbcTemplate;
+        this.mockMvc = mockMvc;
+        this.objectMapper = objectMapper;
+    }
+
+    @Test
+    void registrationAndLoginIssueSignedExpiringTokensForTheSameAccount() throws Exception {
+        JsonNode registered = expectToken(credentials("/register", "  ADA@Example.com ", PASSWORD), 201);
+        long accountId = registered.path("account").path("id").asLong();
+        assertThat(accountId).isPositive();
+        assertValidToken(registered, accountId);
+
+        assertThat(jdbcTemplate.queryForMap("SELECT email, password_hash FROM account WHERE id = ?", accountId))
+                .containsEntry("email", EMAIL)
+                .hasEntrySatisfying("password_hash", hash -> assertThat((String) hash)
+                        .isNotBlank().doesNotContain(PASSWORD.strip()));
+
+        JsonNode loggedIn = expectToken(credentials("/login", "ADA@example.com", PASSWORD), 200);
+        assertThat(loggedIn.path("account")).isEqualTo(registered.path("account"));
+        assertValidToken(loggedIn, accountId);
+    }
+
+    @Test
+    void duplicateEmailReturnsConflictAndPreservesOriginalCredentials() throws Exception {
+        credentials("/register", EMAIL, PASSWORD).andExpect(status().isCreated());
+
+        expectProblem(credentials("/register", " ADA@EXAMPLE.COM ", "a different password"), HttpStatus.CONFLICT)
+                .andExpect(jsonPath("$.detail").value("An account with this email already exists"));
+
+        credentials("/login", EMAIL, PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
+    void wrongPasswordAndUnknownEmailReturnTheSameProblem() throws Exception {
+        credentials("/register", EMAIL, PASSWORD).andExpect(status().isCreated());
+
+        String wrongPassword = expectProblem(credentials("/login", EMAIL, PASSWORD.strip()), HttpStatus.UNAUTHORIZED)
+                .andExpect(jsonPath("$.detail").value("Invalid email or password"))
+                .andReturn().getResponse().getContentAsString();
+        String unknownEmail = expectProblem(credentials("/login", "unknown@example.com", PASSWORD),
+                HttpStatus.UNAUTHORIZED).andReturn().getResponse().getContentAsString();
+        assertThat(unknownEmail).isEqualTo(wrongPassword);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            /register | {} | email
+            /register | {"email":"invalid","password":"test password"} | email
+            /register | {"email":"ada@example.com","password":"short"} | password
+            /login    | {"email":"ada@example.com","password":" "} | password
+            /login    | {"email":"ada@example.com"} | password
+            """)
+    void invalidCredentialsInputReturnsFieldProblem(String path, String body, String field) throws Exception {
+        expectProblem(authRequest(path, body), HttpStatus.BAD_REQUEST)
+                .andExpect(jsonPath("$.field").value(field));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            /register | {"email":"ada@example.com","password":123456789}
+            /login    | {"email":true,"password":"test password"}
+            """)
+    void rejectsNonStringCredentials(String path, String body) throws Exception {
+        expectProblem(authRequest(path, body), HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void rejectsOverlongPasswords() throws Exception {
+        expectProblem(credentials("/register", EMAIL, "x".repeat(1025)), HttpStatus.BAD_REQUEST)
+                .andExpect(jsonPath("$.field").value("password"));
+    }
+
+    @Test
+    void boardsRemainPublicWhenTokenIssuanceIsEnabled() throws Exception {
+        mockMvc.perform(get("/api/boards").contextPath("/api"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Inbox"));
+    }
+
+    private ResultActions credentials(String path, String email, String password) throws Exception {
+        return authRequest(path, objectMapper.writeValueAsString(Map.of("email", email, "password", password)));
+    }
+
+    private ResultActions authRequest(String path, String body) throws Exception {
+        return mockMvc.perform(post("/api/auth" + path).contextPath("/api")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    private JsonNode expectToken(ResultActions response, int statusCode) throws Exception {
+        String body = response
+                .andExpect(status().is(statusCode))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.account.email").value(EMAIL))
+                .andExpect(jsonPath("$.account.password").doesNotExist())
+                .andExpect(jsonPath("$.account.passwordHash").doesNotExist())
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.expiresInSeconds").value(EXPIRY_SECONDS))
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(body);
+    }
+
+    private void assertValidToken(JsonNode response, long accountId) {
+        SecretKeySpec key = new SecretKeySpec(Base64.getDecoder().decode(SIGNING_KEY), "HmacSHA256");
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+        Jwt token = decoder.decode(response.path("accessToken").asString());
+
+        assertThat(token.getSubject()).isEqualTo(Long.toString(accountId));
+        assertThat(token.getClaims()).containsOnlyKeys("sub", "iat", "exp");
+        assertThat(token.getExpiresAt()).isAfter(Instant.now());
+        assertThat(Duration.between(token.getIssuedAt(), token.getExpiresAt())).isEqualTo(Duration.ofSeconds(EXPIRY_SECONDS));
+    }
+}

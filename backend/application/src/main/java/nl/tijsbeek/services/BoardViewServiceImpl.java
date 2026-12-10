@@ -59,6 +59,11 @@ public class BoardViewServiceImpl implements BoardViewService {
 
     @Override
     public BoardView createBoardView(BoardView boardView) {
+        Long boardId = boardView.getBoardId();
+        if (boardId != null && !boardRepository.existsById(boardId)) {
+            throw new BoardNotFoundException(boardId);
+        }
+
         return boardViewRepository.save(boardView);
     }
 

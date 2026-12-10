@@ -25,6 +25,11 @@ public class BoardStatusServiceImpl implements BoardStatusService {
 
     @Override
     public BoardStatus createBoardStatus(BoardStatus boardStatus) {
+        Long boardId = boardStatus.getBoardId();
+        if (boardId != null && !boardRepository.existsById(boardId)) {
+            throw new BoardNotFoundException(boardId);
+        }
+
         return boardStatusRepository.save(boardStatus);
     }
 

@@ -1,7 +1,9 @@
 import {deleteAccount, observeRegistration, registerAccount} from '../support/account-fixtures.js';
+import {createBoardFixture} from '../support/board-fixtures.js';
 
 describe('Account authentication', () => {
   const password = 'a Cypress test password';
+  const boardFixture = createBoardFixture('Auth test board');
   const accountTokens = [];
 
   function submitCredentials(email, submittedPassword) {
@@ -9,6 +11,9 @@ describe('Account authentication', () => {
     cy.get('[data-cy="auth-password"]').should('be.enabled').type(submittedPassword, { log: false });
     cy.get('[data-cy="auth-submit"]').should('be.enabled').click();
   }
+
+  before(boardFixture.create);
+  after(boardFixture.remove);
 
   afterEach(() => {
     return cy.wrap(accountTokens.splice(0), {log: false}).each(deleteAccount);
@@ -26,7 +31,7 @@ describe('Account authentication', () => {
       const completed = interceptions.filter(({ response }) => response?.statusCode === 200);
       expect(completed.length).to.be.at.least(successfulRequests);
     });
-    cy.location('pathname').should('eq', '/boards/1');
+    cy.location('pathname').should('match', /^\/boards\/\d+$/);
   }
 
   it('registers, reloads, signs in again, and signs out while boards stay public', () => {
@@ -55,11 +60,11 @@ describe('Account authentication', () => {
     cy.get('[data-cy="account-email"]').should('have.text', email);
 
     cy.get('[data-cy="board-settings-link"]').click();
-    cy.location('pathname').should('eq', '/boards/1/settings');
+    cy.location('pathname').should('match', /^\/boards\/\d+\/settings$/);
     cy.get('[data-cy="sign-out"]').click();
     cy.get('[data-cy="account-email"]').should('not.exist');
     cy.get('[data-cy="sign-in"]').should('be.visible');
-    cy.location('pathname').should('eq', '/boards/1/settings');
+    cy.location('pathname').should('match', /^\/boards\/\d+\/settings$/);
     cy.get('[data-cy="add-board"]').should('be.enabled');
   });
 
@@ -88,7 +93,7 @@ describe('Account authentication', () => {
     cy.get('[data-cy="auth-request-error"]').should('contain.text', 'Invalid email or password');
     cy.location('pathname').should('eq', '/login');
     cy.get('[data-cy="auth-back-to-board"]').click();
-    cy.location('pathname').should('eq', '/boards/1');
+    cy.location('pathname').should('match', /^\/boards\/\d+$/);
   });
 
   it('keeps board actions and account links accessible on a narrow screen', () => {

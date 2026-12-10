@@ -1,12 +1,37 @@
+import {deleteAccount, registerAccount} from './account-fixtures.js';
+
 function apiUrl(path) {
   return `${Cypress.expose('apiBaseUrl')}${path}`;
 }
 
-export function createBoard() {
-  return cy.request('POST', apiUrl('/boards'), {
-    title: `Task test board ${globalThis.crypto.randomUUID()}`,
-    description: '',
-  }).its('body');
+export function createBoardFixture(titlePrefix) {
+  let boardId;
+  let ownerToken;
+
+  function create() {
+    return registerAccount(`board-owner-${globalThis.crypto.randomUUID()}@example.com`, 'a Cypress test password')
+      .then(({accessToken}) => {
+        ownerToken = accessToken;
+        return cy.request({
+          method: 'POST',
+          url: apiUrl('/boards'),
+          headers: {Authorization: `Bearer ${ownerToken}`},
+          body: {title: `${titlePrefix} ${globalThis.crypto.randomUUID()}`, description: ''},
+        }).its('body');
+      }).then(board => {
+        boardId = board.id;
+        return board;
+      });
+  }
+
+  function remove() {
+    return deleteBoardAndOwner(boardId, ownerToken).then(() => {
+      boardId = undefined;
+      ownerToken = undefined;
+    });
+  }
+
+  return {create, remove};
 }
 
 export function getDefaultView(boardId) {
@@ -54,12 +79,14 @@ export function setTaskDueDate(taskId, dueDate) {
   return cy.request('PATCH', apiUrl(`/tasks/${taskId}`), {dueDate});
 }
 
-export function deleteBoardWithTasks(boardId) {
-  const boardUrl = apiUrl(`/boards/${boardId}`);
-
-  return cy.request(`${boardUrl}/tasks`).its('body').each(({ id }) => {
-    return cy.request('DELETE', apiUrl(`/tasks/${id}`)).its('status').should('eq', 204);
+export function deleteBoardAndOwner(boardId, ownerToken) {
+  return cy.then(() => {
+    if (boardId !== undefined) {
+      return cy.request('DELETE', apiUrl(`/boards/${boardId}`)).its('status').should('eq', 204);
+    }
   }).then(() => {
-    return cy.request('DELETE', boardUrl).its('status').should('eq', 204);
+    if (ownerToken !== undefined) {
+      return deleteAccount(ownerToken);
+    }
   });
 }

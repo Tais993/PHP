@@ -1,17 +1,15 @@
+import {observeRegistration} from '../support/account-fixtures.js';
+import {deleteBoardAndOwner} from '../support/board-fixtures.js';
+
 describe('Board smoke test', () => {
-  let createdBoardUrl;
-  let createdTaskUrl;
+  let createdBoardId;
+  let ownerToken;
 
   afterEach(() => {
-    if (createdTaskUrl) {
-      cy.request('DELETE', createdTaskUrl).its('status').should('eq', 204);
-      createdTaskUrl = undefined;
-    }
-
-    if (createdBoardUrl) {
-      cy.request('DELETE', createdBoardUrl).its('status').should('eq', 204);
-      createdBoardUrl = undefined;
-    }
+    return deleteBoardAndOwner(createdBoardId, ownerToken).then(() => {
+      createdBoardId = undefined;
+      ownerToken = undefined;
+    });
   });
 
   it('creates and opens a board, a view, and a task', () => {
@@ -20,19 +18,39 @@ describe('Board smoke test', () => {
     const taskTitle = 'First task';
     let viewPath;
 
-    cy.intercept({ method: 'POST', pathname: /\/boards$/ }).as('createBoard');
+    cy.intercept({ method: 'POST', pathname: /\/boards$/ }, request => {
+      request.on('response', ({ statusCode, body }) => {
+        if (statusCode === 201) {
+          createdBoardId = body.id;
+        }
+      });
+    }).as('createBoard');
+    observeRegistration(accessToken => {
+      ownerToken = accessToken;
+    }).as('register');
+    cy.intercept({ method: 'GET', pathname: '/api/boards' }).as('boards');
     cy.intercept({ method: 'POST', pathname: /\/views$/ }).as('createView');
     cy.intercept({ method: 'POST', pathname: /\/tasks$/ }).as('createTask');
-    cy.visit('/');
+    cy.visit('/register');
+    cy.get('[data-cy="auth-email"]').should('be.enabled').type(`smoke-${globalThis.crypto.randomUUID()}@example.com`);
+    cy.get('[data-cy="auth-password"]').should('be.enabled').type('a Cypress test password', {log: false});
+    cy.get('[data-cy="auth-submit"]').should('be.enabled').click();
+    cy.wait('@register').its('response.statusCode').should('eq', 201);
+    cy.get('@boards.all').should(interceptions => {
+      expect(interceptions.some(({ response }) => response?.statusCode === 200)).to.equal(true);
+    }).then(interceptions => {
+      const { response } = interceptions.find(({ response }) => response?.statusCode === 200);
+      const [firstBoard] = response.body;
+      cy.location('pathname').should('eq', firstBoard ? `/boards/${firstBoard.id}` : '/');
+    });
 
     cy.get('[data-cy="add-board"]').should('be.enabled').click();
     cy.get('[data-cy="board-title"]').type(boardTitle);
     cy.get('[data-cy="create-board"]').click();
 
-    cy.wait('@createBoard').then(({ request, response }) => {
+    cy.wait('@createBoard').then(({ response }) => {
       expect(response.statusCode).to.equal(201);
       const boardId = response.body.id;
-      createdBoardUrl = `${request.url}/${boardId}`;
       const boardPath = `/boards/${boardId}`;
 
       cy.get(`[data-cy="board-link"][data-board-id="${boardId}"]`)
@@ -56,10 +74,9 @@ describe('Board smoke test', () => {
     cy.get('[data-cy="task-title"]').type(taskTitle);
     cy.get('[data-cy="create-task"]').click();
 
-    cy.wait('@createTask').then(({ request, response }) => {
+    cy.wait('@createTask').then(({ response }) => {
       expect(response.statusCode).to.equal(201);
       const taskId = response.body.id;
-      createdTaskUrl = `${request.url}/${taskId}`;
 
       cy.get(`[data-cy="task-card"][data-task-id="${taskId}"]`).click();
       cy.location('pathname').should('eq', `${viewPath}/tasks/${taskId}`);

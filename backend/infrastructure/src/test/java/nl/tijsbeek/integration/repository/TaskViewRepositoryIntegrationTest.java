@@ -294,7 +294,7 @@ class TaskViewRepositoryIntegrationTest extends IntegrationTestBase {
     }
 
     private Board createBoard(String title, List<BoardStatus> statuses) {
-        return boardRepository.save(new Board(null, title, "Description for " + title, statuses));
+        return boardRepository.save(new Board(null, ownerAccountId(), title, "Description for " + title, statuses));
     }
 
     private BoardView saveView(Board board, BoardView.SortBy sortBy, BoardView.SortDirection sortDirection) {

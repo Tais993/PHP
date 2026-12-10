@@ -27,8 +27,8 @@ public abstract class IntegrationTestBase extends DatabaseFixture {
 
     protected long createBoard(String title, String description) {
         return jdbcTemplate.queryForObject(
-                "INSERT INTO board (title, description) VALUES (?, ?) RETURNING id",
-                Long.class, title, description);
+                "INSERT INTO board (title, description, owner_account_id) VALUES (?, ?, ?) RETURNING id",
+                Long.class, title, description, ownerAccountId());
     }
 
     protected long createStatus(long boardId, String name, int position) {

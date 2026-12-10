@@ -14,7 +14,7 @@ import java.util.Optional;
 @Repository
 public class BoardRepositoryImpl implements BoardRepository {
 
-private final BoardJpaRepository jpaRepository;
+    private final BoardJpaRepository jpaRepository;
 
     public BoardRepositoryImpl(BoardJpaRepository jpaRepository) {
         this.jpaRepository = jpaRepository;
@@ -36,6 +36,15 @@ private final BoardJpaRepository jpaRepository;
     @Transactional(readOnly = true)
     public List<Board> findAll() {
         return jpaRepository.findAll()
+                .stream()
+                .map(BoardMapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Board> findAllAccessibleByAccountId(long accountId) {
+        return jpaRepository.findAllAccessibleByAccountId(accountId)
                 .stream()
                 .map(BoardMapper::toDomain)
                 .toList();

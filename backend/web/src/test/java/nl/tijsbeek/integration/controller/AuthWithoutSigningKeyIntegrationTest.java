@@ -41,7 +41,8 @@ class AuthWithoutSigningKeyIntegrationTest extends IntegrationTestBase {
                             .contentType(MediaType.APPLICATION_JSON).content(body)), HttpStatus.SERVICE_UNAVAILABLE)
                     .andExpect(jsonPath("$.detail").value("Authentication is temporarily unavailable"));
         }
-        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM account", Long.class)).isZero();
+        assertThat(jdbcTemplate.queryForList("SELECT id FROM account", Long.class))
+                .containsExactly(ownerAccountId());
 
         mockMvc.perform(get("/api/boards").contextPath("/api"))
                 .andExpect(status().isOk())

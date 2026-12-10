@@ -13,6 +13,8 @@ public interface BoardRepository {
 
     List<Board> findAll();
 
+    List<Board> findAllAccessibleByAccountId(long accountId);
+
     Board save(Board board);
 
     void deleteById(long id);

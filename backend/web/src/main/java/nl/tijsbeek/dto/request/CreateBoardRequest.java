@@ -7,6 +7,6 @@ public record CreateBoardRequest(
         String description
 ) {
     public Board toDomain() {
-        return new Board(null, title, description);
+        return new Board(null, null, title, description);
     }
 }

@@ -15,6 +15,9 @@ public class BoardJPA {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "owner_account_id")
+    private Long ownerAccountId;
+
     @Column(name = "title", nullable = false, length = MAX_TITLE_LENGTH)
     private String title;
 
@@ -36,6 +39,14 @@ public class BoardJPA {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public Long getOwnerAccountId() {
+        return ownerAccountId;
+    }
+
+    public void setOwnerAccountId(Long ownerAccountId) {
+        this.ownerAccountId = ownerAccountId;
     }
 
     public String getTitle() {

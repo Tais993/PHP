@@ -1,5 +1,6 @@
 package nl.tijsbeek.controller;
 
+import nl.tijsbeek.config.BearerAuthentication;
 import nl.tijsbeek.dto.request.CreateBoardRequest;
 import nl.tijsbeek.dto.request.ReorderBoardStatusesRequest;
 import nl.tijsbeek.dto.request.ReorderBoardViewsRequest;
@@ -13,6 +14,7 @@ import nl.tijsbeek.interfaces.services.BoardService;
 import nl.tijsbeek.interfaces.services.BoardStatusService;
 import nl.tijsbeek.interfaces.services.BoardViewService;
 import nl.tijsbeek.interfaces.services.TaskService;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -27,18 +29,25 @@ public class BoardController {
     private final TaskService taskService;
     private final BoardViewService boardViewService;
     private final BoardStatusService boardStatusService;
+    private final BearerAuthentication authentication;
 
-    public BoardController(BoardService boardService, TaskService taskService, BoardViewService boardViewService, BoardStatusService boardStatusService) {
+    public BoardController(BoardService boardService, TaskService taskService, BoardViewService boardViewService,
+                           BoardStatusService boardStatusService, BearerAuthentication authentication) {
         this.boardService = requireNonNull(boardService);
         this.taskService = taskService;
         this.boardViewService = boardViewService;
         this.boardStatusService = boardStatusService;
+        this.authentication = authentication;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public BoardResponse create(@RequestBody CreateBoardRequest request) {
-        return BoardResponse.fromDomain(boardService.createBoard(request.toDomain()));
+    public BoardResponse create(
+            @RequestBody CreateBoardRequest request,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization
+    ) {
+        long accountId = authentication.requireAccountId(authorization);
+        return BoardResponse.fromDomain(boardService.createBoard(request.toDomain(accountId)));
     }
 
     @GetMapping

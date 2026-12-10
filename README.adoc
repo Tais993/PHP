@@ -131,13 +131,17 @@ Backend settings are configured in `backend/web/src/main/resources/application.p
 
 ==== Account Authentication
 
-Set `AUTH_SIGNING_KEY` in the backend environment to enable registration and login. Generate a key with `openssl rand -base64 32` and keep it in your deployment's secret store. Docker Compose passes the shell environment value to the backend. With the key unset, auth requests with valid input return `503` and the board API stays available. A malformed or undersized key fails startup.
+Set `AUTH_SIGNING_KEY` in the backend environment to enable registration and login. Generate a key with `openssl rand -base64 32` and keep it in your deployment's secret store. Docker Compose passes the shell environment value to the backend. With the key unset, auth requests with valid input return `503`, and board creation requires signing to be configured. A malformed or undersized key fails startup.
 
 `POST /api/auth/register` and `POST /api/auth/login` accept an email and password as JSON. Registration requires at least 8 characters, and both endpoints accept passwords up to 1024 characters. Both return the account ID and email with a signed, expiring Bearer access token. The JWT subject is the stable account ID.
 
-All board endpoints remain public. The frontend keeps the access token in memory until a reload.
+Creating a board requires a valid bearer token. The frontend keeps the token in memory until a reload. The board list currently returns all boards, and other board routes remain public.
 
 `DELETE /api/auth/account` deletes the account identified by the bearer token and removes its board memberships. It returns `204` on success or `409` while the account still owns boards. Delete those boards before deleting the account.
+
+==== Board Ownership Migration
+
+V11 leaves pre-existing boards unassigned, including the Inbox created on a fresh database. Unassigned boards and their contents are public. The migration needs no account or credential configuration. A newly created board belongs to the account authenticated by the create request.
 
 ==== Frontend Environment Variables
 

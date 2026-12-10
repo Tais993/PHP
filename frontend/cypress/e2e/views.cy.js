@@ -1,8 +1,7 @@
 import {
-    createBoard,
+    createBoardFixture,
     createBoardView,
     createTask,
-    deleteBoardWithTasks,
     getDefaultView,
     getViewStatusIds,
     replaceViewFilterRules,
@@ -94,6 +93,7 @@ function sortByNewestFirst() {
 }
 
 describe('Views', {scrollBehavior: 'nearest'}, () => {
+  const boardFixture = createBoardFixture('View test board');
   let boardId;
   let defaultViewId;
 
@@ -104,7 +104,7 @@ describe('Views', {scrollBehavior: 'nearest'}, () => {
   beforeEach(() => {
     boardId = undefined;
     cy.viewport(1280, 900);
-    return createBoard().then(({id}) => {
+    return boardFixture.create().then(({id}) => {
       boardId = id;
       return getDefaultView(boardId);
     }).then(({id}) => {
@@ -112,11 +112,7 @@ describe('Views', {scrollBehavior: 'nearest'}, () => {
     });
   });
 
-  afterEach(() => {
-    if (boardId !== undefined) {
-      return deleteBoardWithTasks(boardId);
-    }
-  });
+  afterEach(boardFixture.remove);
 
   it('creates multiple views on the same board', () => {
     cy.intercept('POST', '**/views').as('createView');

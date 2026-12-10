@@ -1,8 +1,7 @@
 import {
-  createBoard,
+  createBoardFixture,
   createBoardView,
   createTask,
-  deleteBoardWithTasks,
   getDefaultView,
   getViewStatusIds,
   replaceViewFilterRules,
@@ -46,13 +45,14 @@ function closeTaskDetails() {
 }
 
 describe('Tasks', () => {
+  const boardFixture = createBoardFixture('Task test board');
   let boardId;
   let viewId;
   let viewPath;
 
   beforeEach(() => {
     boardId = undefined;
-    return createBoard().then(({ id }) => {
+    return boardFixture.create().then(({ id }) => {
       boardId = id;
       return getDefaultView(boardId);
     }).then(({ id }) => {
@@ -61,11 +61,7 @@ describe('Tasks', () => {
     });
   });
 
-  afterEach(() => {
-    if (boardId !== undefined) {
-      return deleteBoardWithTasks(boardId);
-    }
-  });
+  afterEach(boardFixture.remove);
 
   it('creates two tasks in a view', () => {
     cy.intercept('POST', '**/tasks').as('createTask');

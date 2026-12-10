@@ -1,4 +1,4 @@
-import {createBoard, createTask, deleteBoardWithTasks} from '../support/board-fixtures.js';
+import {createBoardFixture, createTask} from '../support/board-fixtures.js';
 
 const titleInput = '[data-cy="board-settings-title"]';
 const descriptionInput = '[data-cy="board-settings-description"]';
@@ -18,12 +18,13 @@ function expectStatusOrder(names) {
 }
 
 describe('Board settings', () => {
+    const boardFixture = createBoardFixture('Board settings test board');
     let board;
     let backlogId;
 
     beforeEach(() => {
         board = undefined;
-        return createBoard().then(createdBoard => {
+        return boardFixture.create().then(createdBoard => {
             board = createdBoard;
             return cy.request(`${Cypress.expose('apiBaseUrl')}/boards/${board.id}/status`).its('body');
         }).then(statuses => {
@@ -31,9 +32,7 @@ describe('Board settings', () => {
         });
     });
 
-    afterEach(() => {
-        if (board) return deleteBoardWithTasks(board.id);
-    });
+    afterEach(boardFixture.remove);
 
     function saveButton() {
         return cy.get('[data-cy="save-board-settings"]');

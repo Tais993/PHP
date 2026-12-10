@@ -6,6 +6,7 @@ import nl.tijsbeek.dto.request.CreateTaskRequest;
 import nl.tijsbeek.dto.response.BoardResponse;
 import nl.tijsbeek.entities.Board;
 import nl.tijsbeek.integration.fixtures.IntegrationTestBase;
+import nl.tijsbeek.interfaces.services.TokenIssuer;
 import nl.tijsbeek.testing.annotations.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -19,16 +20,18 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestConstructor;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.stream.Stream;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.auth.signing-key=" + AuthControllerIntegrationTest.SIGNING_KEY)
 @IntegrationTest
 @AutoConfigureMockMvc
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
@@ -36,15 +39,20 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
 
     private final MockMvc mockMvc;
     private final ObjectMapper objectMapper;
+    private final JdbcTemplate jdbcTemplate;
+    private final TokenIssuer tokenIssuer;
 
     BoardControllerIntegrationTest(
             JdbcTemplate jdbcTemplate,
             MockMvc mockMvc,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            TokenIssuer tokenIssuer
     ) {
         super(jdbcTemplate);
         this.mockMvc = mockMvc;
         this.objectMapper = objectMapper;
+        this.jdbcTemplate = jdbcTemplate;
+        this.tokenIssuer = tokenIssuer;
     }
 
     @Test
@@ -135,7 +143,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
 
     @Test
     void createBoard_InvalidDetails_ReturnsBadRequest() throws Exception {
-        expectProblem(mockMvc.perform(post("/boards")
+        expectProblem(mockMvc.perform(createBoardRequest(ownerAccountId())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"title": "New board", "description": null}
@@ -146,7 +154,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
 
     @Test
     void createBoard_BlankTitle_ReturnsFieldError() throws Exception {
-        expectProblem(mockMvc.perform(post("/boards")
+        expectProblem(mockMvc.perform(createBoardRequest(ownerAccountId())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title":" ", "description":""}
@@ -154,6 +162,59 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
                 HttpStatus.BAD_REQUEST)
                 .andExpect(jsonPath("$.field").value("title"))
                 .andExpect(jsonPath("$.detail").value("Board title is required"));
+    }
+
+    @Test
+    void createBoard_PersistsTheAuthenticatedCreatorDespiteAnOwnerInTheRequest() throws Exception {
+        long creator = createAccount("creator@example.com");
+        mockMvc.perform(createBoardRequest(creator)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Project","description":"","ownerAccountId":%d}
+                                """.formatted(ownerAccountId())))
+                .andExpect(status().isCreated());
+
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT owner_account_id FROM board WHERE title = 'Project'", Long.class))
+                .isEqualTo(creator);
+    }
+
+    @Test
+    void createBoard_RequiresAValidBearerToken() throws Exception {
+        String body = """
+                {"title":"Project","description":""}
+                """;
+        mockMvc.perform(post("/boards").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/boards").header("Authorization", "Bearer invalid")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(createBoardRequest(Long.MAX_VALUE).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM board", Long.class)).isEqualTo(1);
+    }
+
+    @Test
+    void unassignedBoardAndItsChildrenArePublic() throws Exception {
+        long boardId = jdbcTemplate.queryForObject(
+                "INSERT INTO board (title, description) VALUES ('Legacy', '') RETURNING id", Long.class);
+        long statusId = createStatus(boardId, "To do", 0);
+        long taskId = createTask(boardId, "Legacy task", "", statusId);
+        long viewId = createView(boardId, "Legacy view", "BOARD", "STATUS", "TITLE", "ASC", 0);
+
+        mockMvc.perform(get("/boards")).andExpect(jsonPath("$[*].id", hasItem((int) boardId)));
+        mockMvc.perform(get("/tasks")).andExpect(jsonPath("$[*].id", hasItem((int) taskId)));
+        for (String path : new String[]{"/boards/" + boardId, "/tasks/" + taskId, "/board-status/" + statusId,
+                "/views/" + viewId}) {
+            mockMvc.perform(get(path)).andExpect(status().isOk());
+        }
+        mockMvc.perform(get("/views/{viewId}/tasks", viewId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.groups[*].items[*].id", hasItem((int) taskId)));
+    }
+
+    private MockHttpServletRequestBuilder createBoardRequest(long accountId) {
+        return post("/boards").header("Authorization", "Bearer " + tokenIssuer.issue(accountId).value());
     }
 
     @Test
@@ -166,7 +227,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
 
         // Act & Assert
         MvcResult result = mockMvc.perform(
-                        post("/boards")
+                        createBoardRequest(ownerAccountId())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request))
                 )
@@ -200,7 +261,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
 
         // Act & Assert
         MvcResult createResult = mockMvc.perform(
-                        post("/boards")
+                        createBoardRequest(ownerAccountId())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request))
                 )
@@ -240,7 +301,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
 
         // Create first board
         mockMvc.perform(
-                        post("/boards")
+                        createBoardRequest(ownerAccountId())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request1))
                 )
@@ -248,7 +309,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
 
         // Create second board
         mockMvc.perform(
-                        post("/boards")
+                        createBoardRequest(ownerAccountId())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request2))
                 )
@@ -288,7 +349,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
 
         // Act & Assert
         MvcResult createBoardOneResult = mockMvc.perform(
-                        post("/boards")
+                        createBoardRequest(ownerAccountId())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(requestBoardOne))
                 )
@@ -299,7 +360,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
                 .andReturn();
 
         MvcResult createBoardTwoResult = mockMvc.perform(
-                        post("/boards")
+                        createBoardRequest(ownerAccountId())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(requestBoardTwo))
                 )

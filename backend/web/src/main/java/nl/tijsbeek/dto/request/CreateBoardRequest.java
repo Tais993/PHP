@@ -6,7 +6,7 @@ public record CreateBoardRequest(
         String title,
         String description
 ) {
-    public Board toDomain() {
-        return new Board(null, null, title, description);
+    public Board toDomain(long ownerAccountId) {
+        return new Board(null, ownerAccountId, title, description);
     }
 }

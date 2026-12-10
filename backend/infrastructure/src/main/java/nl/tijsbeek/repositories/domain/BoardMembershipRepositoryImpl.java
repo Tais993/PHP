@@ -1,0 +1,50 @@
+package nl.tijsbeek.repositories.domain;
+
+import jakarta.persistence.EntityManager;
+import nl.tijsbeek.entities.BoardMembership;
+import nl.tijsbeek.entities.BoardMembershipJPA;
+import nl.tijsbeek.interfaces.repositories.BoardMembershipRepository;
+import nl.tijsbeek.mapper.BoardMembershipMapper;
+import nl.tijsbeek.repositories.jpa.BoardMembershipJpaRepository;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Repository
+public class BoardMembershipRepositoryImpl implements BoardMembershipRepository {
+
+    private final BoardMembershipJpaRepository jpaRepository;
+    private final EntityManager entityManager;
+
+    public BoardMembershipRepositoryImpl(BoardMembershipJpaRepository jpaRepository,
+                                         EntityManager entityManager) {
+        this.jpaRepository = jpaRepository;
+        this.entityManager = entityManager;
+    }
+
+    @Override
+    public boolean exists(long boardId, long accountId) {
+        return jpaRepository.existsById(new BoardMembershipJPA.Key(boardId, accountId));
+    }
+
+    @Override
+    public List<BoardMembership> findAllByBoardId(long boardId) {
+        return jpaRepository.findAllByBoardIdOrderByAccountId(boardId)
+                .stream()
+                .map(BoardMembershipMapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public void add(BoardMembership membership) {
+        entityManager.persist(BoardMembershipMapper.toJpa(membership));
+        entityManager.flush();
+    }
+
+    @Override
+    public void delete(long boardId, long accountId) {
+        jpaRepository.deleteById(new BoardMembershipJPA.Key(boardId, accountId));
+    }
+}

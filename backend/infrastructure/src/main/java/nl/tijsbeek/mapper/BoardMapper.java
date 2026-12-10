@@ -12,6 +12,7 @@ public class BoardMapper {
     public static @NonNull Board toDomain(@NonNull BoardJPA entity) {
         return new Board(
                 entity.getId(),
+                entity.getOwnerAccountId(),
                 entity.getTitle(),
                 entity.getDescription(),
                 entity.getStatuses().stream()
@@ -28,6 +29,7 @@ public class BoardMapper {
             entity.setId(board.getId());
         }
 
+        entity.setOwnerAccountId(board.getOwnerAccountId());
         entity.setTitle(board.getTitle());
         entity.setDescription(board.getDescription());
 

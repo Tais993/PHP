@@ -339,7 +339,7 @@ class TaskRepositoryIntegrationTest extends IntegrationTestBase {
     }
 
     private Board createBoard(String title) {
-        return boardRepository.save(new Board(null, title, "Description for " + title, List.of(
+        return boardRepository.save(new Board(null, ownerAccountId(), title, "Description for " + title, List.of(
                 new BoardStatus(null, null, "To do", 0),
                 new BoardStatus(null, null, "Done", 1)
         )));

@@ -1,7 +1,25 @@
-import {useParams} from "react-router";
+import {useContext} from "react";
+import {Navigate, useParams} from "react-router";
 import {TasksProvider} from "./providers/TasksProvider.tsx";
 import BoardLayout from "./components/boards/BoardLayout.tsx";
 import {BoardViewsProvider} from "./providers/BoardViewsProvider.tsx";
+import {BoardsContext} from "./providers/BoardsContext.ts";
+
+export function BoardIndex() {
+    const context = useContext(BoardsContext);
+    if (!context || context.loading) {
+        return null;
+    }
+
+    if (context.error) {
+        return <p role="alert">{context.error}</p>;
+    }
+
+    const firstBoard = context.boards[0];
+    return firstBoard
+        ? <Navigate to={`/boards/${firstBoard.id}`} replace />
+        : <p>No boards yet.</p>;
+}
 
 export default function BoardPage() {
     const {boardId, boardViewId, taskId} = useParams();

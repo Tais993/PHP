@@ -34,8 +34,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
-    @ExceptionHandler(DuplicateAccountEmailException.class)
-    public ProblemDetail handleDuplicateAccountEmail(DuplicateAccountEmailException exception) {
+    @ExceptionHandler({DuplicateAccountEmailException.class, AccountOwnsBoardsException.class})
+    public ProblemDetail handleConflict(RuntimeException exception) {
         return createProblem(HttpStatus.CONFLICT, exception.getMessage());
     }
 

@@ -1,6 +1,7 @@
 package nl.tijsbeek.repositories.domain;
 
 import nl.tijsbeek.entities.Account;
+import nl.tijsbeek.exceptions.AccountOwnsBoardsException;
 import nl.tijsbeek.exceptions.DuplicateAccountEmailException;
 import nl.tijsbeek.interfaces.repositories.AccountRepository;
 import nl.tijsbeek.mapper.AccountMapper;
@@ -15,6 +16,7 @@ import java.util.Optional;
 @Repository
 public class AccountRepositoryImpl implements AccountRepository {
     private static final String UNIQUE_EMAIL_CONSTRAINT = "account_email_unique";
+    private static final String BOARD_OWNER_CONSTRAINT = "board_owner_account_id_fkey";
 
     private final AccountJpaRepository jpaRepository;
 
@@ -43,6 +45,21 @@ public class AccountRepositoryImpl implements AccountRepository {
             if (exception.getCause() instanceof ConstraintViolationException violation
                     && UNIQUE_EMAIL_CONSTRAINT.equals(violation.getConstraintName())) {
                 throw new DuplicateAccountEmailException(exception);
+            }
+            throw exception;
+        }
+    }
+
+    @Override
+    @Transactional
+    public void deleteById(long id) {
+        try {
+            jpaRepository.deleteById(id);
+            jpaRepository.flush();
+        } catch (DataIntegrityViolationException exception) {
+            if (exception.getCause() instanceof ConstraintViolationException violation
+                    && BOARD_OWNER_CONSTRAINT.equals(violation.getConstraintName())) {
+                throw new AccountOwnsBoardsException(exception);
             }
             throw exception;
         }

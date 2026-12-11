@@ -135,7 +135,9 @@ Set `AUTH_SIGNING_KEY` in the backend environment to enable registration and log
 
 `POST /api/auth/register` and `POST /api/auth/login` accept an email and password as JSON. Registration requires at least 8 characters, and both endpoints accept passwords up to 1024 characters. Both return the account ID and email with a signed, expiring Bearer access token. The JWT subject is the stable account ID.
 
-All board endpoints remain public. The backend issues access tokens only, with no request-side token validation or refresh. The planned frontend flow keeps its token in memory until a reload. A future GitHub sign-in can resolve a provider identity to an account and use the same token issuer.
+All board endpoints remain public. The frontend keeps the access token in memory until a reload.
+
+`DELETE /api/auth/account` deletes the account identified by the bearer token and removes its board memberships. It returns `204` on success or `409` while the account still owns boards. Delete those boards before deleting the account.
 
 ==== Frontend Environment Variables
 

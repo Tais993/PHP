@@ -7,6 +7,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,6 +27,7 @@ import java.util.Base64;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -69,6 +71,52 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
         JsonNode loggedIn = expectToken(credentials("/login", "ADA@example.com", PASSWORD), 200);
         assertThat(loggedIn.path("account")).isEqualTo(registered.path("account"));
         assertValidToken(loggedIn, accountId);
+    }
+
+    @Test
+    void deletesOnlyTheAuthenticatedAccountAndInvalidatesItsToken() throws Exception {
+        JsonNode registered = expectToken(credentials("/register", EMAIL, PASSWORD), 201);
+        long accountId = registered.path("account").path("id").asLong();
+        String token = registered.path("accessToken").asString();
+        long boardId = createBoard("Shared board", "");
+        jdbcTemplate.update("INSERT INTO board_member (board_id, account_id) VALUES (?, ?)", boardId, accountId);
+
+        mockMvc.perform(delete("/api/auth/account").contextPath("/api")
+                        .queryParam("accountId", Long.toString(ownerAccountId()))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isNoContent());
+
+        assertThat(jdbcTemplate.queryForList("SELECT id FROM account", Long.class)).containsExactly(ownerAccountId());
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM board_member", Long.class)).isZero();
+        credentials("/login", EMAIL, PASSWORD).andExpect(status().isUnauthorized());
+        deleteAccount(token).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void accountDeletionRequiresAValidBearerToken() throws Exception {
+        mockMvc.perform(delete("/api/auth/account").contextPath("/api")).andExpect(status().isUnauthorized());
+        deleteAccount("invalid").andExpect(status().isUnauthorized());
+        assertThat(jdbcTemplate.queryForList("SELECT id FROM account", Long.class)).containsExactly(ownerAccountId());
+    }
+
+    @Test
+    void canDeleteAccountAfterDeletingItsBoards() throws Exception {
+        JsonNode registered = expectToken(credentials("/register", EMAIL, PASSWORD), 201);
+        long accountId = registered.path("account").path("id").asLong();
+        String token = registered.path("accessToken").asString();
+        long boardId = jdbcTemplate.queryForObject(
+                "INSERT INTO board (title, description, owner_account_id) VALUES ('Owned board', '', ?) RETURNING id",
+                Long.class, accountId);
+
+        expectProblem(deleteAccount(token), HttpStatus.CONFLICT)
+                .andExpect(jsonPath("$.detail").value("Delete your boards before deleting your account"));
+        assertThat(jdbcTemplate.queryForObject("SELECT owner_account_id FROM board WHERE id = ?", Long.class, boardId))
+                .isEqualTo(accountId);
+        credentials("/login", EMAIL, PASSWORD).andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/boards/{id}", boardId).contextPath("/api"))
+                .andExpect(status().isNoContent());
+        deleteAccount(token).andExpect(status().isNoContent());
     }
 
     @Test
@@ -130,6 +178,11 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
 
     private ResultActions credentials(String path, String email, String password) throws Exception {
         return authRequest(path, objectMapper.writeValueAsString(Map.of("email", email, "password", password)));
+    }
+
+    private ResultActions deleteAccount(String token) throws Exception {
+        return mockMvc.perform(delete("/api/auth/account").contextPath("/api")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
     }
 
     private ResultActions authRequest(String path, String body) throws Exception {

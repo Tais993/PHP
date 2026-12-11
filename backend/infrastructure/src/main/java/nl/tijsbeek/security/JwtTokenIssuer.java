@@ -12,15 +12,12 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.stereotype.Component;
 
-import javax.crypto.spec.SecretKeySpec;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Base64;
 
 @Component
 public class JwtTokenIssuer implements TokenIssuer {
     private static final MacAlgorithm SIGNING_ALGORITHM = MacAlgorithm.HS256;
-    private static final int MIN_KEY_BYTES = 32;
 
     private final JwtEncoder encoder;
     private final int expiresInSeconds;
@@ -56,21 +53,8 @@ public class JwtTokenIssuer implements TokenIssuer {
     }
 
     private static JwtEncoder createEncoder(String signingKey) {
-        byte[] key;
-        try {
-            key = Base64.getDecoder().decode(signingKey);
-        } catch (IllegalArgumentException exception) {
-            throw invalidSigningKey();
-        }
-        if (key.length < MIN_KEY_BYTES) {
-            throw invalidSigningKey();
-        }
-        return NimbusJwtEncoder.withSecretKey(new SecretKeySpec(key, "HmacSHA256"))
+        return NimbusJwtEncoder.withSecretKey(JwtSigningKey.decode(signingKey))
                 .algorithm(SIGNING_ALGORITHM)
                 .build();
-    }
-
-    private static IllegalArgumentException invalidSigningKey() {
-        return new IllegalArgumentException("AUTH_SIGNING_KEY must be Base64 encoding of at least 32 bytes");
     }
 }

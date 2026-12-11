@@ -23,6 +23,11 @@ public class AccountRepositoryImpl implements AccountRepository {
     }
 
     @Override
+    public boolean existsById(long id) {
+        return jpaRepository.existsById(id);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<Account> findByEmail(String email) {
         return jpaRepository.findByEmail(Account.normalizeEmail(email))

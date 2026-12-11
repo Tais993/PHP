@@ -18,4 +18,9 @@ public class AccountServiceImpl implements AccountService {
     public Account createAccount(String email, String encodedPassword) {
         return accountRepository.save(new Account(null, email, encodedPassword));
     }
+
+    @Override
+    public void deleteAccount(long accountId) {
+        accountRepository.deleteById(accountId);
+    }
 }

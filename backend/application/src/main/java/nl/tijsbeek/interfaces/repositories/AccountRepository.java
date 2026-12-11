@@ -11,4 +11,6 @@ public interface AccountRepository {
     Optional<Account> findByEmail(String email);
 
     Account save(Account account);
+
+    void deleteById(long id);
 }

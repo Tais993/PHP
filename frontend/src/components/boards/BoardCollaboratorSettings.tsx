@@ -17,22 +17,22 @@ type Props = {
 
 export default function BoardCollaboratorSettings({boardId, loadMembers, changeMember}: Readonly<Props>) {
     const {session} = useAuth();
-    const [reloadCount, setReloadCount] = useState(0);
     const [email, setEmail] = useState('');
     const [role, setRole] = useState<BoardRole>('VIEWER');
     const [pending, setPending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [removing, setRemoving] = useState<BoardMember | null>(null);
     const load = useCallback((signal: AbortSignal) => loadMembers(boardId, signal), [boardId, loadMembers]);
-    const {data: members, loading, error: loadError, updateData} = useAsyncResource(
-        `${boardId}:${reloadCount}`, load, 'Could not load collaborators.',
+    const {data: members, loading, error: loadError, updateData, refresh} = useAsyncResource(
+        String(boardId), load, 'Could not load collaborators.',
     );
     const currentMember = members?.find(member => member.accountId === session?.account.id);
     const canManage = currentMember?.role === 'OWNER';
     const ownerCount = members?.filter(member => member.role === 'OWNER').length;
+    const busy = pending || loading || loadError !== null;
 
     async function save(change: BoardMemberChange) {
-        if (pending || !canManage) return;
+        if (busy || !canManage) return;
         setPending(true);
         setError(null);
         try {
@@ -44,21 +44,24 @@ export default function BoardCollaboratorSettings({boardId, loadMembers, changeM
             } else if (change.kind === 'role') {
                 updateData(current => current.map(member =>
                     member.accountId === change.accountId ? {...member, role: change.role} : member));
+                refresh();
             } else if (change.kind === 'remove') {
                 updateData(current => current.filter(member => member.accountId !== change.accountId));
                 setRemoving(null);
+                if (change.accountId !== session?.account.id) refresh();
             }
         } catch (exception) {
             if (exception instanceof ApiResponseError) {
                 setError(exception.message);
-                if (exception.status === 403 || exception.status === 409) {
+                if (exception.status === 403 || exception.status === 409 || exception.status >= 500 ||
+                    (exception.status === 404 && change.kind !== 'add')) {
                     setRemoving(null);
-                    setReloadCount(current => current + 1);
+                    refresh();
                 }
             } else {
                 setError('Could not confirm the collaborator change. Check the refreshed list before trying again.');
                 setRemoving(null);
-                setReloadCount(current => current + 1);
+                refresh();
             }
         } finally {
             setPending(false);
@@ -74,15 +77,20 @@ export default function BoardCollaboratorSettings({boardId, loadMembers, changeM
         <Paper component="section" aria-labelledby="collaborators-heading" withBorder p="lg">
             <Stack>
                 <Title id="collaborators-heading" order={2} size="h3">Collaborators</Title>
-                {loading && <Text role="status" c="dimmed">Loading collaborators...</Text>}
+                {loading && (
+                    <Text role="status" c="dimmed">
+                        {members ? 'Refreshing collaborators...' : 'Loading collaborators...'}
+                    </Text>
+                )}
                 {loadError && (
                     <Group justify="space-between">
                         <Alert color="red" role="alert">{loadError}</Alert>
-                        <Button variant="default" onClick={() => setReloadCount(current => current + 1)}>Retry</Button>
+                        <Button variant="default" onClick={refresh}>Retry</Button>
                     </Group>
                 )}
                 {error && !removing && <Alert color="red" role="alert">{error}</Alert>}
-                {members && (
+                {members?.length === 0 && <Text c="dimmed">No collaborators yet.</Text>}
+                {members && members.length > 0 && (
                     <Stack component="ul" gap="xs" p={0} m={0} style={{listStyle: 'none'}}>
                         {members.map(member => {
                             const finalOwner = member.role === 'OWNER' && ownerCount === 1;
@@ -97,14 +105,14 @@ export default function BoardCollaboratorSettings({boardId, loadMembers, changeM
                                                 aria-label={`Role for ${member.email}`}
                                                 data={roleOptions}
                                                 value={member.role}
-                                                disabled={pending}
+                                                disabled={busy}
                                                 onChange={event => void save({
                                                     kind: 'role',
                                                     accountId: member.accountId,
                                                     role: event.currentTarget.value as BoardRole,
                                                 })}
                                             />
-                                            <Button variant="subtle" color="red" disabled={pending}
+                                            <Button variant="subtle" color="red" disabled={busy}
                                                     aria-label={`Remove ${member.email}`}
                                                     onClick={() => {
                                                         setError(null);
@@ -123,10 +131,10 @@ export default function BoardCollaboratorSettings({boardId, loadMembers, changeM
                     <form aria-label="Add collaborator" onSubmit={add}>
                         <Group align="end">
                             <TextInput label="Account email" type="email" required maxLength={254} value={email}
-                                       disabled={pending} onChange={event => setEmail(event.currentTarget.value)}/>
-                            <NativeSelect label="Role" data={roleOptions} value={role} disabled={pending}
+                                       disabled={busy} onChange={event => setEmail(event.currentTarget.value)}/>
+                            <NativeSelect label="Role" data={roleOptions} value={role} disabled={busy}
                                           onChange={event => setRole(event.currentTarget.value as BoardRole)}/>
-                            <Button type="submit" disabled={pending || !email.trim()}>Add collaborator</Button>
+                            <Button type="submit" disabled={busy || !email.trim()}>Add collaborator</Button>
                         </Group>
                     </form>
                 )}
@@ -138,7 +146,7 @@ export default function BoardCollaboratorSettings({boardId, loadMembers, changeM
                             <Text>Remove access for {removing.email}?</Text>
                             <Group justify="flex-end">
                                 <Button variant="default" disabled={pending} onClick={() => setRemoving(null)}>Cancel</Button>
-                                <Button color="red" loading={pending}
+                                <Button color="red" loading={pending} disabled={busy}
                                         onClick={() => void save({kind: 'remove', accountId: removing.accountId})}>
                                     Remove access
                                 </Button>

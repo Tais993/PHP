@@ -7,10 +7,10 @@ public class BoardMembershipMapper {
     private BoardMembershipMapper() {}
 
     public static BoardMembership toDomain(BoardMembershipJPA entity) {
-        return new BoardMembership(entity.getBoardId(), entity.getAccountId());
+        return new BoardMembership(entity.getBoardId(), entity.getAccountId(), entity.getRole());
     }
 
     public static BoardMembershipJPA toJpa(BoardMembership membership) {
-        return new BoardMembershipJPA(membership.boardId(), membership.accountId());
+        return new BoardMembershipJPA(membership.boardId(), membership.accountId(), membership.role());
     }
 }

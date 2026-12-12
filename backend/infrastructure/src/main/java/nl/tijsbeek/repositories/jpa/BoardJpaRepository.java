@@ -1,6 +1,7 @@
 package nl.tijsbeek.repositories.jpa;
 
 import nl.tijsbeek.entities.BoardJPA;
+import nl.tijsbeek.entities.BoardRole;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,19 +13,31 @@ public interface BoardJpaRepository
         extends JpaRepository<BoardJPA, Long> {
 
     String ACCESSIBLE_TO_ACCOUNT = """
-            board.ownerAccountId = :accountId
-            OR EXISTS (SELECT 1 FROM BoardMembershipJPA membership
-                       WHERE membership.boardId = board.id AND membership.accountId = :accountId)
+            EXISTS (SELECT 1 FROM BoardMembershipJPA membership
+                    WHERE membership.boardId = board.id AND membership.accountId = :accountId)
             """;
 
-    boolean existsByIdAndOwnerAccountId(long id, long ownerAccountId);
+    String ACCESSIBLE_BOARDS = """
+            SELECT board AS board, membership.role AS role FROM BoardJPA board
+            JOIN BoardMembershipJPA membership ON membership.boardId = board.id
+            WHERE membership.accountId = :accountId
+            """;
 
-    @Query("SELECT COUNT(board) > 0 FROM BoardJPA board WHERE board.id = :boardId AND (" + ACCESSIBLE_TO_ACCOUNT + ")")
-    boolean existsAccessibleByAccountId(@Param("boardId") long boardId, @Param("accountId") long accountId);
+    interface AccessibleBoardProjection {
+        BoardJPA getBoard();
+        BoardRole getRole();
+    }
 
-    @Query("SELECT board FROM BoardJPA board WHERE board.id = :boardId AND (" + ACCESSIBLE_TO_ACCOUNT + ")")
-    Optional<BoardJPA> findAccessibleByAccountId(@Param("boardId") long boardId, @Param("accountId") long accountId);
+    @Query(value = """
+            SELECT board.id FROM board JOIN board_access membership ON membership.board_id = board.id
+            WHERE board.id = :boardId AND membership.account_id = :accountId FOR UPDATE OF board
+            """, nativeQuery = true)
+    Optional<Long> lockAccessibleBoard(@Param("boardId") long boardId, @Param("accountId") long accountId);
 
-    @Query("SELECT board FROM BoardJPA board WHERE " + ACCESSIBLE_TO_ACCOUNT)
-    List<BoardJPA> findAllAccessibleByAccountId(@Param("accountId") long accountId);
+    @Query(ACCESSIBLE_BOARDS + " AND board.id = :boardId")
+    Optional<AccessibleBoardProjection> findAccessibleByAccountId(@Param("boardId") long boardId,
+                                                                   @Param("accountId") long accountId);
+
+    @Query(ACCESSIBLE_BOARDS)
+    List<AccessibleBoardProjection> findAllAccessibleByAccountId(@Param("accountId") long accountId);
 }

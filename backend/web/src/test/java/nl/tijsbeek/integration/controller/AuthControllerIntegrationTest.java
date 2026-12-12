@@ -78,7 +78,7 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
         long accountId = registered.path("account").path("id").asLong();
         String token = registered.path("accessToken").asString();
         long boardId = createBoard("Shared board", "");
-        jdbcTemplate.update("INSERT INTO board_member (board_id, account_id) VALUES (?, ?)", boardId, accountId);
+        jdbcTemplate.update("INSERT INTO board_access (board_id, account_id, role) VALUES (?, ?, 'EDITOR')", boardId, accountId);
 
         mockMvc.perform(delete("/api/auth/account").contextPath("/api")
                         .queryParam("accountId", Long.toString(ownerAccountId()))
@@ -86,7 +86,7 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isNoContent());
 
         assertThat(jdbcTemplate.queryForList("SELECT id FROM account", Long.class)).containsExactly(ownerAccountId());
-        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM board_member", Long.class)).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM board_access WHERE account_id = ?", Long.class, accountId)).isZero();
         credentials("/login", EMAIL, PASSWORD).andExpect(status().isUnauthorized());
         deleteAccount(token).andExpect(status().isUnauthorized());
     }
@@ -103,13 +103,11 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
         JsonNode registered = expectToken(credentials("/register", EMAIL, PASSWORD), 201);
         long accountId = registered.path("account").path("id").asLong();
         String token = registered.path("accessToken").asString();
-        long boardId = jdbcTemplate.queryForObject(
-                "INSERT INTO board (title, description, owner_account_id) VALUES ('Owned board', '', ?) RETURNING id",
-                Long.class, accountId);
+        long boardId = createOwnedBoard(accountId, "Owned board", "");
 
         expectProblem(deleteAccount(token), HttpStatus.CONFLICT)
-                .andExpect(jsonPath("$.detail").value("Delete your boards before deleting your account"));
-        assertThat(jdbcTemplate.queryForObject("SELECT owner_account_id FROM board WHERE id = ?", Long.class, boardId))
+                .andExpect(jsonPath("$.detail").value("Transfer ownership of or delete your boards before deleting your account"));
+        assertThat(jdbcTemplate.queryForObject("SELECT account_id FROM board_access WHERE board_id = ? AND role = 'OWNER'", Long.class, boardId))
                 .isEqualTo(accountId);
         credentials("/login", EMAIL, PASSWORD).andExpect(status().isOk());
 

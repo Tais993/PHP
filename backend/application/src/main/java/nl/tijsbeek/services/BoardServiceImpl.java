@@ -1,12 +1,16 @@
 package nl.tijsbeek.services;
 
 import nl.tijsbeek.entities.Board;
+import nl.tijsbeek.entities.BoardMembership;
+import nl.tijsbeek.entities.BoardRole;
 import nl.tijsbeek.exceptions.BoardNotFoundException;
+import nl.tijsbeek.interfaces.repositories.BoardMembershipRepository;
 import nl.tijsbeek.interfaces.repositories.BoardRepository;
 import nl.tijsbeek.interfaces.repositories.BoardStatusRepository;
 import nl.tijsbeek.interfaces.repositories.BoardViewRepository;
 import nl.tijsbeek.interfaces.services.BoardService;
 import nl.tijsbeek.interfaces.services.FieldUpdate;
+import nl.tijsbeek.results.AccessibleBoard;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -22,38 +26,43 @@ public class BoardServiceImpl implements BoardService {
     private final BoardViewRepository boardViewRepository;
     private final BoardStatusRepository boardStatusRepository;
     private final BoardAccessPolicy access;
+    private final BoardMembershipRepository memberships;
 
     public BoardServiceImpl(BoardRepository boardRepository, BoardViewRepository boardViewRepository,
-                            BoardStatusRepository boardStatusRepository, BoardAccessPolicy access) {
+                            BoardStatusRepository boardStatusRepository, BoardAccessPolicy access,
+                            BoardMembershipRepository memberships) {
         this.boardRepository = boardRepository;
         this.boardViewRepository = boardViewRepository;
         this.boardStatusRepository = boardStatusRepository;
         this.access = access;
+        this.memberships = memberships;
     }
 
     @Override
-    public Board createBoard(long accountId, String title, String description) {
-        Board savedBoard = boardRepository.save(new Board(null, accountId, title, description));
+    public AccessibleBoard createBoard(long accountId, String title, String description) {
+        Board savedBoard = boardRepository.save(new Board(null, title, description));
 
+        memberships.add(new BoardMembership(savedBoard.getId(), accountId, BoardRole.OWNER));
         boardViewRepository.save(defaultBoardView(savedBoard.getId()));
         boardStatusRepository.saveAll(defaultKanbanBoardStatuses(savedBoard.getId()));
 
-        return savedBoard;
+        return new AccessibleBoard(savedBoard, BoardRole.OWNER);
     }
 
     @Override
-    public Optional<Board> getBoard(long accountId, long id) {
+    public Optional<AccessibleBoard> getBoard(long accountId, long id) {
         return boardRepository.findAccessibleByAccountId(id, accountId);
     }
 
     @Override
-    public List<Board> getAllBoards(long accountId) {
+    public List<AccessibleBoard> getAllBoards(long accountId) {
         return boardRepository.findAllAccessibleByAccountId(accountId);
     }
 
     @Override
-    public Board updateBoard(long accountId, long id, FieldUpdate<String> title, FieldUpdate<String> description) {
-        Board board = getBoard(accountId, id).orElseThrow(() -> new BoardNotFoundException(id));
+    public AccessibleBoard updateBoard(long accountId, long id, FieldUpdate<String> title, FieldUpdate<String> description) {
+        BoardRole role = access.requireEdit(accountId, id);
+        Board board = boardRepository.findById(id).orElseThrow(() -> new BoardNotFoundException(id));
 
         if (title.supplied()) {
             board.changeTitle(title.value());
@@ -62,7 +71,7 @@ public class BoardServiceImpl implements BoardService {
             board.setDescription(description.value());
         }
 
-        return boardRepository.save(board);
+        return new AccessibleBoard(boardRepository.save(board), role);
     }
 
     @Override

@@ -4,6 +4,7 @@ import nl.tijsbeek.entities.Board;
 import nl.tijsbeek.entities.BoardJPA;
 import nl.tijsbeek.interfaces.repositories.BoardRepository;
 import nl.tijsbeek.mapper.BoardMapper;
+import nl.tijsbeek.results.AccessibleBoard;
 import nl.tijsbeek.repositories.jpa.BoardJpaRepository;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,19 +27,14 @@ public class BoardRepositoryImpl implements BoardRepository {
     }
 
     @Override
-    public boolean existsByIdAndOwnerAccountId(long boardId, long accountId) {
-        return jpaRepository.existsByIdAndOwnerAccountId(boardId, accountId);
-    }
-
-    @Override
-    public boolean existsAccessibleByAccountId(long boardId, long accountId) {
-        return jpaRepository.existsAccessibleByAccountId(boardId, accountId);
+    public boolean lockAccessibleBoard(long boardId, long accountId) {
+        return jpaRepository.lockAccessibleBoard(boardId, accountId).isPresent();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<Board> findAccessibleByAccountId(long boardId, long accountId) {
-        return jpaRepository.findAccessibleByAccountId(boardId, accountId).map(BoardMapper::toDomain);
+    public Optional<AccessibleBoard> findAccessibleByAccountId(long boardId, long accountId) {
+        return jpaRepository.findAccessibleByAccountId(boardId, accountId).map(BoardRepositoryImpl::toAccessibleBoard);
     }
 
     @Override
@@ -59,11 +55,15 @@ public class BoardRepositoryImpl implements BoardRepository {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Board> findAllAccessibleByAccountId(long accountId) {
+    public List<AccessibleBoard> findAllAccessibleByAccountId(long accountId) {
         return jpaRepository.findAllAccessibleByAccountId(accountId)
                 .stream()
-                .map(BoardMapper::toDomain)
+                .map(BoardRepositoryImpl::toAccessibleBoard)
                 .toList();
+    }
+
+    private static AccessibleBoard toAccessibleBoard(BoardJpaRepository.AccessibleBoardProjection result) {
+        return new AccessibleBoard(BoardMapper.toDomain(result.getBoard()), result.getRole());
     }
 
     @Override

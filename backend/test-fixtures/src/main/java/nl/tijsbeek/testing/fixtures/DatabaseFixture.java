@@ -34,12 +34,16 @@ public abstract class DatabaseFixture {
         );
 
         ownerAccountId = insertAccount(jdbcTemplate, OWNER_EMAIL);
-        jdbcTemplate.update(
-                "INSERT INTO board (title, description, owner_account_id) VALUES (?, ?, ?)",
-                "Inbox",
-                "Existing tasks",
-                ownerAccountId
-        );
+        createOwnedBoard(ownerAccountId, "Inbox", "Existing tasks");
+    }
+
+    protected long createOwnedBoard(long accountId, String title, String description) {
+        long boardId = jdbcTemplate.queryForObject(
+                "INSERT INTO board (title, description) VALUES (?, ?) RETURNING id",
+                Long.class, title, description);
+        jdbcTemplate.update("INSERT INTO board_access (board_id, account_id, role) VALUES (?, ?, 'OWNER')",
+                boardId, accountId);
+        return boardId;
     }
 
     protected long ownerAccountId() {

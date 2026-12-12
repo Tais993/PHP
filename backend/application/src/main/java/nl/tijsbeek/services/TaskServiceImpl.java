@@ -44,7 +44,7 @@ public class TaskServiceImpl implements TaskService {
     public Task createTask(long accountId, String title, Long boardId, String description, Long statusId) {
         long selectedBoardId = boardId == null ? 1L : boardId;
 
-        access.requireAccess(accountId, selectedBoardId);
+        access.requireEdit(accountId, selectedBoardId);
 
         BoardStatus status = null;
         if (statusId != null) {
@@ -60,7 +60,8 @@ public class TaskServiceImpl implements TaskService {
     @Transactional
     @Override
     public void deleteTask(long accountId, long id) {
-        getTask(accountId, id).orElseThrow(() -> new TaskNotFoundException(id));
+        Task task = getTask(accountId, id).orElseThrow(() -> new TaskNotFoundException(id));
+        access.requireEdit(accountId, task.getBoardId());
         taskRepository.deleteById(id);
     }
 
@@ -94,6 +95,7 @@ public class TaskServiceImpl implements TaskService {
         };
     }
 
+    @Transactional
     @Override
     public Task updateTask(
             long accountId,
@@ -105,6 +107,7 @@ public class TaskServiceImpl implements TaskService {
     ) {
         Task task = getTask(accountId, taskId)
                 .orElseThrow(() -> new TaskNotFoundException(taskId));
+        access.requireEdit(accountId, task.getBoardId());
 
         if (title.supplied()) {
             task.setTitle(title.value());

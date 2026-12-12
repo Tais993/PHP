@@ -86,9 +86,7 @@ class BoardAccessIntegrationTest extends IntegrationTestBase {
         long shared = createBoard("Shared", "");
         long sharedTask = createTask(shared, "Shared task", "", null);
         createTask(1L, "Owner's private task", "", null);
-        long owned = jdbcTemplate.queryForObject("""
-                INSERT INTO board (title, description, owner_account_id) VALUES ('Owned', '', ?) RETURNING id
-                """, Long.class, accountId);
+        long owned = createOwnedBoard(accountId, "Owned", "");
         long ownedTask = createTask(owned, "Owned task", "", null);
 
         mockMvc.perform(asAccount(get("/boards"), accountId))
@@ -172,8 +170,8 @@ class BoardAccessIntegrationTest extends IntegrationTestBase {
         mockMvc.perform(asAccount(json(post("/views/{id}/details", viewId), "{\"name\":\"Updated view\"}"), member))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Updated view"));
 
-        expectProblem(mockMvc.perform(asAccount(delete("/boards/{id}", boardId), member)), HttpStatus.NOT_FOUND);
-        jdbcTemplate.update("DELETE FROM board_member WHERE board_id = ? AND account_id = ?", boardId, member);
+        expectProblem(mockMvc.perform(asAccount(delete("/boards/{id}", boardId), member)), HttpStatus.FORBIDDEN);
+        jdbcTemplate.update("DELETE FROM board_access WHERE board_id = ? AND account_id = ?", boardId, member);
         expectProblem(mockMvc.perform(asAccount(get("/boards/{id}", boardId), member)), HttpStatus.NOT_FOUND);
         expectProblem(mockMvc.perform(asAccount(get("/tasks/{id}", taskId), member)), HttpStatus.NOT_FOUND);
 
@@ -194,8 +192,48 @@ class BoardAccessIntegrationTest extends IntegrationTestBase {
         expectProblem(performAsOwner(mockMvc, get("/tasks/{id}", taskId)), HttpStatus.NOT_FOUND);
     }
 
+    @Test
+    void viewersCanReadButCannotChangeBoardResources() throws Exception {
+        long viewer = createAccount("viewer@example.com");
+        long boardId = createBoard("Shared", "");
+        long statusId = createStatus(boardId, "To do", 0);
+        long taskId = createTask(boardId, "Task", "", statusId);
+        long viewId = createView(boardId, "View", "BOARD", "STATUS", "TITLE", "ASC", 0);
+        jdbcTemplate.update("INSERT INTO board_access (board_id, account_id, role) VALUES (?, ?, 'VIEWER')",
+                boardId, viewer);
+
+        mockMvc.perform(asAccount(get("/boards/{id}", boardId), viewer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("VIEWER"));
+        for (var request : List.of(get("/boards/{id}/tasks", boardId),
+                get("/boards/{id}/status", boardId), get("/boards/{id}/views", boardId),
+                get("/tasks/{id}", taskId), get("/board-status/{id}", statusId),
+                get("/views/{id}", viewId), get("/views/{id}/tasks", viewId))) {
+            mockMvc.perform(asAccount(request, viewer)).andExpect(status().isOk());
+        }
+
+        for (var request : List.of(
+                json(patch("/boards/{id}", boardId), "{\"title\":\"Changed\"}"), delete("/boards/{id}", boardId),
+                json(post("/tasks"), "{\"boardId\":%d,\"title\":\"New\",\"description\":\"\"}".formatted(boardId)),
+                json(patch("/tasks/{id}", taskId), "{\"title\":\"Changed\"}"), delete("/tasks/{id}", taskId),
+                json(post("/board-status"), "{\"boardId\":%d,\"name\":\"New\",\"position\":1}".formatted(boardId)),
+                json(patch("/board-status/{id}", statusId), "{\"title\":\"Changed\"}"),
+                delete("/board-status/{id}", statusId),
+                json(put("/boards/{id}/status-order", boardId), "{\"statusIds\":[%d]}".formatted(statusId)),
+                json(put("/boards/{id}/view-order", boardId), "{\"viewIds\":[%d]}".formatted(viewId)),
+                json(post("/views"), """
+                        {"boardId":%d,"name":"New","type":"BOARD","groupBy":"STATUS","sortBy":"TITLE",
+                         "sortDirection":"ASC","position":1}
+                        """.formatted(boardId)),
+                json(post("/views/{id}/details", viewId), "{\"name\":\"Changed\"}"),
+                post("/views/{id}/duplicate", viewId).contentType(MediaType.TEXT_PLAIN).content("Copy"),
+                json(put("/views/{id}/filter-rules", viewId), "{\"filterRules\":[]}"),
+                json(put("/views/{id}/sorting", viewId), "{\"sortBy\":\"TITLE\",\"sortDirection\":\"DESC\"}"))) {
+            expectProblem(mockMvc.perform(asAccount(request, viewer)), HttpStatus.FORBIDDEN);
+        }
+    }
+
     private void addMember(long boardId, long accountId) {
-        jdbcTemplate.update("INSERT INTO board_member (board_id, account_id) VALUES (?, ?)", boardId, accountId);
+        jdbcTemplate.update("INSERT INTO board_access (board_id, account_id, role) VALUES (?, ?, 'EDITOR')", boardId, accountId);
     }
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String body) {

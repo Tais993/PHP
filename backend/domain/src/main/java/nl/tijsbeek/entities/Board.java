@@ -9,18 +9,16 @@ public class Board {
     public static final int MAX_TITLE_LENGTH = 255;
 
     private final Long id;
-    private final Long ownerAccountId;
     private String title;
     private String description;
     private final List<BoardStatus> statuses;
 
-    public Board(Long id, Long ownerAccountId, String title, String description) {
-        this(id, ownerAccountId, title, description, List.of());
+    public Board(Long id, String title, String description) {
+        this(id, title, description, List.of());
     }
 
-    public Board(Long id, Long ownerAccountId, String title, String description, List<BoardStatus> statuses) {
+    public Board(Long id, String title, String description, List<BoardStatus> statuses) {
         this.id = id;
-        this.ownerAccountId = ownerAccountId;
         this.title = requireValidTitle(title);
         this.description = requireValidDescription(description);
         this.statuses = requireValidStatuses(id, statuses);
@@ -59,10 +57,6 @@ public class Board {
 
     public Long getId() {
         return id;
-    }
-
-    public Long getOwnerAccountId() {
-        return ownerAccountId;
     }
 
     public String getTitle() {

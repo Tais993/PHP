@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class BoardMembershipRepositoryImpl implements BoardMembershipRepository {
@@ -24,8 +25,9 @@ public class BoardMembershipRepositoryImpl implements BoardMembershipRepository 
     }
 
     @Override
-    public boolean exists(long boardId, long accountId) {
-        return jpaRepository.existsById(new BoardMembershipJPA.Key(boardId, accountId));
+    public Optional<BoardMembership> find(long boardId, long accountId) {
+        return jpaRepository.findById(new BoardMembershipJPA.Key(boardId, accountId))
+                .map(BoardMembershipMapper::toDomain);
     }
 
     @Override
@@ -41,6 +43,11 @@ public class BoardMembershipRepositoryImpl implements BoardMembershipRepository 
     public void add(BoardMembership membership) {
         entityManager.persist(BoardMembershipMapper.toJpa(membership));
         entityManager.flush();
+    }
+
+    @Override
+    public void update(BoardMembership membership) {
+        jpaRepository.save(BoardMembershipMapper.toJpa(membership));
     }
 
     @Override

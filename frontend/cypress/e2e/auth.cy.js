@@ -47,16 +47,41 @@ describe('Account authentication', () => {
     cy.get('@privateViews.all').should('have.length', 0);
   });
 
-  it('restores a deep link after signing in again and goes to login on sign-out', () => {
+  it('requires sign-in when revisiting a protected page after sign-out', () => {
     const path = `/boards/${board.id}/settings`;
     boardFixture.visit(path);
     cy.get('[data-cy="board-settings-title"]').should('have.value', board.title);
-    boardFixture.reload();
-    cy.get('[data-cy="board-settings-title"]').should('have.value', board.title);
-
     cy.get('[data-cy="sign-out"]').click();
     cy.location('pathname').should('eq', '/login');
+    cy.visit(path);
+    cy.location('pathname').should('eq', '/login');
     cy.get('[data-cy="board-settings-title"]').should('not.exist');
+  });
+
+  it('stays signed in after reload and signs out at the original expiry', () => {
+    const path = `/boards/${board.id}/settings`;
+    const signedInAt = Date.now();
+    const clockFunctions = ['Date', 'setTimeout', 'clearTimeout'];
+    cy.clock(signedInAt, clockFunctions);
+    cy.intercept('POST', '**/api/auth/login').as('login');
+    boardFixture.visit(path);
+    cy.get('[data-cy="board-settings-title"]').should('have.value', board.title);
+
+    cy.wait('@login').its('response.body.expiresInSeconds').then(seconds => {
+      const duration = seconds * 1000;
+      const elapsed = Math.floor(duration / 2);
+      cy.clock().invoke('restore');
+      cy.clock(signedInAt + elapsed, clockFunctions);
+      cy.reload();
+      cy.location('pathname').should('eq', path);
+      cy.get('[data-cy="board-settings-title"]').should('have.value', board.title);
+      cy.get('@login.all').should('have.length', 1);
+
+      cy.tick(duration - elapsed - 1);
+      cy.location('pathname').should('eq', path);
+      cy.tick(1);
+      cy.location('pathname').should('eq', '/login');
+    });
   });
 
   it('redirects to login when a protected API request rejects the token', () => {

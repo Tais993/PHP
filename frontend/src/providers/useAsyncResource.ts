@@ -2,6 +2,7 @@ import {useCallback, useEffect, useState} from 'react';
 
 type Resource<T> = {
     key: string | null;
+    revision: number;
     load: (signal: AbortSignal) => Promise<T>;
     errorMessage: string;
     data: T | null;
@@ -15,12 +16,13 @@ export function useAsyncResource<T>(
     errorMessage: string,
 ) {
     const [resource, setResource] = useState<Resource<T>>({
-        key, load, errorMessage, data: null, error: null, loading: key !== null,
+        key, revision: 0, load, errorMessage, data: null, error: null, loading: key !== null,
     });
 
     if (resource.key !== key || resource.load !== load || resource.errorMessage !== errorMessage) {
-        setResource({key, load, errorMessage, data: null, error: null, loading: key !== null});
+        setResource({key, revision: 0, load, errorMessage, data: null, error: null, loading: key !== null});
     }
+    const {revision} = resource;
 
     useEffect(() => {
         if (key === null) return;
@@ -29,7 +31,7 @@ export function useAsyncResource<T>(
         const updateResource = (update: (current: Resource<T>) => Resource<T>) => {
             if (controller.signal.aborted) return;
             setResource(current => !controller.signal.aborted && current.key === key && current.load === load &&
-                current.errorMessage === errorMessage ? update(current) : current);
+                current.errorMessage === errorMessage && current.revision === revision ? update(current) : current);
         };
 
         async function run() {
@@ -38,7 +40,7 @@ export function useAsyncResource<T>(
                 updateResource(current => ({...current, data, error: null}));
             } catch (exception) {
                 if (!controller.signal.aborted) {
-                    updateResource(current => ({...current, data: null, error: errorMessage}));
+                    updateResource(current => ({...current, error: errorMessage}));
                     console.error(exception);
                 }
             } finally {
@@ -48,6 +50,14 @@ export function useAsyncResource<T>(
 
         void run();
         return () => controller.abort();
+    }, [key, load, errorMessage, revision]);
+
+    const refresh = useCallback(() => {
+        setResource(current => {
+            if (key === null || current.key !== key || current.load !== load ||
+                current.errorMessage !== errorMessage) return current;
+            return {...current, revision: current.revision + 1, error: null, loading: true};
+        });
     }, [key, load, errorMessage]);
 
     const updateData = useCallback((update: (data: T) => T) => {
@@ -58,5 +68,5 @@ export function useAsyncResource<T>(
         });
     }, [key, load, errorMessage]);
 
-    return {data: resource.data, error: resource.error, loading: resource.loading, updateData};
+    return {data: resource.data, error: resource.error, loading: resource.loading, updateData, refresh};
 }

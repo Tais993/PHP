@@ -2,6 +2,7 @@ package nl.tijsbeek.integration.repository;
 
 import nl.tijsbeek.entities.Board;
 import nl.tijsbeek.entities.BoardMembership;
+import nl.tijsbeek.entities.BoardRole;
 import nl.tijsbeek.entities.BoardStatus;
 import nl.tijsbeek.entities.BoardView;
 import nl.tijsbeek.integration.fixtures.IntegrationTestBase;
@@ -42,7 +43,7 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
     @Test
     void saveBoard_ThenFindById_ReturnsPersistedBoard() {
         // Arrange
-        Board board = new Board(null, ownerAccountId(), "BoardOne", "Board one for testing");
+        Board board = new Board(null, "BoardOne", "Board one for testing");
 
         // Act
         Board savedBoard = boardRepository.save(board);
@@ -52,7 +53,6 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
         // Assert
         assertThat(result).hasValueSatisfying(foundBoard -> {
             assertThat(foundBoard.getId()).isEqualTo(savedBoard.getId());
-            assertThat(foundBoard.getOwnerAccountId()).isEqualTo(ownerAccountId());
             assertThat(foundBoard.getTitle()).isEqualTo("BoardOne");
             assertThat(foundBoard.getDescription()).isEqualTo("Board one for testing");
             assertThat(foundBoard.getStatuses()).isEmpty();
@@ -60,59 +60,57 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void saveBoardWithoutAnOwner_PersistsNullAndReadsItBack() {
-        Board saved = boardRepository.save(new Board(null, null, "Unassigned board", ""));
+    void saveUnassignedBoard_KeepsItInaccessible() {
+        Board saved = boardRepository.save(new Board(null, "Unassigned board", ""));
 
-        assertThat(saved.getOwnerAccountId()).isNull();
-        assertThat(jdbcTemplate.queryForMap("SELECT owner_account_id FROM board WHERE id = ?", saved.getId()))
-                .containsEntry("owner_account_id", null);
-        assertThat(boardRepository.findById(saved.getId()))
-                .hasValueSatisfying(board -> assertThat(board.getOwnerAccountId()).isNull());
+        assertThat(boardRepository.findById(saved.getId())).isPresent();
+        assertThat(boardRepository.findAccessibleByAccountId(saved.getId(), ownerAccountId())).isEmpty();
     }
 
     @Test
     void findAllAccessibleByAccountId_ReturnsOwnedAndSharedBoards() {
         long memberAccountId = createAccount("member@example.com");
         long unrelatedAccountId = createAccount("unrelated@example.com");
-        Board owned = boardRepository.save(new Board(null, memberAccountId, "Owned board", ""));
-        Board shared = boardRepository.save(new Board(null, ownerAccountId(), "Shared board", ""));
-        BoardMembership membership = new BoardMembership(shared.getId(), memberAccountId);
+        Board owned = boardRepository.save(new Board(null, "Owned board", ""));
+        Board shared = boardRepository.save(new Board(null, "Shared board", ""));
+        boardMembershipRepository.add(new BoardMembership(owned.getId(), memberAccountId, BoardRole.OWNER));
+        BoardMembership membership = new BoardMembership(shared.getId(), memberAccountId, BoardRole.EDITOR);
         boardMembershipRepository.add(membership);
 
-        assertThat(boardMembershipRepository.exists(shared.getId(), memberAccountId)).isTrue();
+        assertThat(boardMembershipRepository.find(shared.getId(), memberAccountId)).contains(membership);
         assertThat(boardMembershipRepository.findAllByBoardId(shared.getId())).containsExactly(membership);
         assertThat(boardRepository.findAllAccessibleByAccountId(memberAccountId))
-                .extracting(Board::getId).containsExactlyInAnyOrder(owned.getId(), shared.getId());
+                .extracting(result -> result.board().getId()).containsExactlyInAnyOrder(owned.getId(), shared.getId());
         assertThat(boardRepository.findAllAccessibleByAccountId(unrelatedAccountId)).isEmpty();
 
         boardMembershipRepository.delete(shared.getId(), memberAccountId);
 
-        assertThat(boardMembershipRepository.exists(shared.getId(), memberAccountId)).isFalse();
+        assertThat(boardMembershipRepository.find(shared.getId(), memberAccountId)).isEmpty();
         assertThat(boardRepository.findAllAccessibleByAccountId(memberAccountId))
-                .extracting(Board::getId).containsExactly(owned.getId());
+                .extracting(result -> result.board().getId()).containsExactly(owned.getId());
     }
 
     @Test
     void addMembership_RejectsDuplicatesAndMissingParents() {
         long accountId = createAccount("member@example.com");
-        Board board = boardRepository.save(new Board(null, ownerAccountId(), "Shared board", ""));
-        BoardMembership membership = new BoardMembership(board.getId(), accountId);
+        Board board = boardRepository.save(new Board(null, "Shared board", ""));
+        BoardMembership membership = new BoardMembership(board.getId(), accountId, BoardRole.EDITOR);
         boardMembershipRepository.add(membership);
 
         assertThatThrownBy(() -> boardMembershipRepository.add(membership))
-                .isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("board_member_pkey");
-        assertThatThrownBy(() -> boardMembershipRepository.add(new BoardMembership(board.getId(), Long.MAX_VALUE)))
-                .isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("board_member_account_id_fkey");
-        assertThatThrownBy(() -> boardMembershipRepository.add(new BoardMembership(Long.MAX_VALUE, accountId)))
-                .isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("board_member_board_id_fkey");
+                .isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("board_access_pkey");
+        assertThatThrownBy(() -> boardMembershipRepository.add(new BoardMembership(board.getId(), Long.MAX_VALUE, BoardRole.EDITOR)))
+                .isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("board_access_account_id_fkey");
+        assertThatThrownBy(() -> boardMembershipRepository.add(new BoardMembership(Long.MAX_VALUE, accountId, BoardRole.EDITOR)))
+                .isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("board_access_board_id_fkey");
         assertThat(boardMembershipRepository.findAllByBoardId(board.getId())).containsExactly(membership);
     }
 
     @Test
     void deleteBoard_RemovesItsMemberships() {
         long accountId = createAccount("member@example.com");
-        Board board = boardRepository.save(new Board(null, ownerAccountId(), "Shared board", ""));
-        boardMembershipRepository.add(new BoardMembership(board.getId(), accountId));
+        Board board = boardRepository.save(new Board(null, "Shared board", ""));
+        boardMembershipRepository.add(new BoardMembership(board.getId(), accountId, BoardRole.EDITOR));
 
         boardRepository.deleteById(board.getId());
 
@@ -132,10 +130,10 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
     void saveBoards_ThenFindAll_ReturnsAllPersistedBoards() {
         // Arrange
         Board firstBoard = boardRepository.save(
-                new Board(null, ownerAccountId(), "BoardOne", "First board description")
+                new Board(null, "BoardOne", "First board description")
         );
         Board secondBoard = boardRepository.save(
-                new Board(null, ownerAccountId(), "BoardTwo", "Second board description")
+                new Board(null, "BoardTwo", "Second board description")
         );
 
         // Act
@@ -173,7 +171,7 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
     void saveExistingBoard_UpdatesFieldsWithoutCreatingAnotherBoard() {
         // Arrange
         Board board = boardRepository.save(
-                new Board(null, ownerAccountId(), "Original title", "Original description")
+                new Board(null, "Original title", "Original description")
         );
         int boardCountBeforeUpdate = boardRepository.findAll().size();
         board.changeTitle("Updated title");
@@ -189,7 +187,6 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
             assertThat(foundBoard.getId()).isEqualTo(board.getId());
             assertThat(foundBoard.getTitle()).isEqualTo("Updated title");
             assertThat(foundBoard.getDescription()).isEqualTo("Updated description");
-            assertThat(foundBoard.getOwnerAccountId()).isEqualTo(ownerAccountId());
         });
         assertThat(boardRepository.findAll()).hasSize(boardCountBeforeUpdate);
     }
@@ -197,7 +194,7 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
     @Test
     void saveBoardWithStatuses_ThenFindById_ReturnsPersistedStatuses() {
         // Arrange
-        Board board = new Board(null, ownerAccountId(), "BoardOne", "Board with statuses", List.of(
+        Board board = new Board(null, "BoardOne", "Board with statuses", List.of(
                 new BoardStatus(null, null, "To do", 0),
                 new BoardStatus(null, null, "Done", 1)
         ));
@@ -225,7 +222,7 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
     void findById_StatusesSavedOutOfOrder_ReturnsStatusesOrderedByPosition() {
         // Arrange
         Board savedBoard = boardRepository.save(
-                new Board(null, ownerAccountId(), "BoardOne", "Board with unordered statuses", List.of(
+                new Board(null, "BoardOne", "Board with unordered statuses", List.of(
                         new BoardStatus(null, null, "Done", 20),
                         new BoardStatus(null, null, "To do", 0),
                         new BoardStatus(null, null, "In progress", 10)
@@ -249,7 +246,7 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
     void deleteBoardWithTasksAndStatuses_RemovesAssociatedTasksAndStatuses() {
         // Arrange
         Board savedBoard = boardRepository.save(
-                new Board(null, ownerAccountId(), "BoardOne", "Board with statuses to delete", List.of(
+                new Board(null, "BoardOne", "Board with statuses to delete", List.of(
                         new BoardStatus(null, null, "To do", 0),
                         new BoardStatus(null, null, "Done", 1)
                 ))
@@ -281,8 +278,8 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
     @Test
     void deleteBoardWithViews_RemovesAssociatedViews() {
         // Arrange
-        Board board = boardRepository.save(new Board(null, ownerAccountId(), "BoardOne", "Board to delete"));
-        Board otherBoard = boardRepository.save(new Board(null, ownerAccountId(), "OtherBoard", "Board to preserve"));
+        Board board = boardRepository.save(new Board(null, "BoardOne", "Board to delete"));
+        Board otherBoard = boardRepository.save(new Board(null, "OtherBoard", "Board to preserve"));
         BoardView firstView = saveView(board, "First view", 0);
         BoardView secondView = saveView(board, "Second view", 1);
         BoardView otherView = saveView(otherBoard, "Other view", 0);
@@ -311,8 +308,8 @@ class BoardRepositoryIntegrationTest extends IntegrationTestBase {
 
         // Act & Assert
         assertThatThrownBy(() -> jdbcTemplate.update(
-                "INSERT INTO board (title, description, owner_account_id) VALUES (?, ?, ?)",
-                null, "Board without a title", ownerAccountId()))
+                "INSERT INTO board (title, description) VALUES (?, ?)",
+                null, "Board without a title"))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("title");
         assertThat(boardRepository.findAll()).hasSize(boardCountBeforeSave);

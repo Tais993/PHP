@@ -168,10 +168,11 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
                         .content("""
                                 {"title":"Project","description":"","ownerAccountId":%d}
                                 """.formatted(ownerAccountId())))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.role").value("OWNER"));
 
         assertThat(jdbcTemplate.queryForObject(
-                "SELECT owner_account_id FROM board WHERE title = 'Project'", Long.class))
+                "SELECT account_id FROM board_access JOIN board ON board.id = board_id WHERE title = 'Project' AND role = 'OWNER'", Long.class))
                 .isEqualTo(creator);
     }
 

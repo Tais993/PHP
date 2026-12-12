@@ -1,6 +1,6 @@
 package nl.tijsbeek.interfaces.services;
 
-import nl.tijsbeek.entities.Board;
+import nl.tijsbeek.results.AccessibleBoard;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -9,16 +9,16 @@ import java.util.Optional;
 public interface BoardService {
 
     @Transactional
-    Board createBoard(long accountId, String title, String description);
+    AccessibleBoard createBoard(long accountId, String title, String description);
+
+    @Transactional(readOnly = true)
+    Optional<AccessibleBoard> getBoard(long accountId, long id);
+
+    @Transactional(readOnly = true)
+    List<AccessibleBoard> getAllBoards(long accountId);
 
     @Transactional
-    Optional<Board> getBoard(long accountId, long id);
-
-    @Transactional
-    List<Board> getAllBoards(long accountId);
-
-    @Transactional
-    Board updateBoard(long accountId, long id, FieldUpdate<String> title, FieldUpdate<String> description);
+    AccessibleBoard updateBoard(long accountId, long id, FieldUpdate<String> title, FieldUpdate<String> description);
 
     @Transactional
     void deleteBoard(long accountId, long id);

@@ -296,7 +296,7 @@ class BoardStatusRepositoryIntegrationTest extends IntegrationTestBase {
     }
 
     private Board createBoard(String title) {
-        return boardRepository.save(new Board(null, ownerAccountId(), title, "Description for " + title));
+        return boardRepository.save(new Board(null, title, "Description for " + title));
     }
 
     private BoardStatus saveStatus(Board board, String name, int position) {

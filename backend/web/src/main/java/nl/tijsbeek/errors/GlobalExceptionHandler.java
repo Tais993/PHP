@@ -34,6 +34,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(BoardAccessDeniedException.class)
+    public ProblemDetail handleForbidden(BoardAccessDeniedException exception) {
+        return createProblem(HttpStatus.FORBIDDEN, exception.getMessage());
+    }
+
     @ExceptionHandler({DuplicateAccountEmailException.class, AccountOwnsBoardsException.class})
     public ProblemDetail handleConflict(RuntimeException exception) {
         return createProblem(HttpStatus.CONFLICT, exception.getMessage());

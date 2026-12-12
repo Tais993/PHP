@@ -9,6 +9,7 @@ import nl.tijsbeek.interfaces.repositories.BoardStatusRepository;
 import nl.tijsbeek.interfaces.repositories.BoardViewRepository;
 import nl.tijsbeek.interfaces.services.BoardViewService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -33,9 +34,10 @@ public class BoardViewServiceImpl implements BoardViewService {
         return boardViewRepository.findAllByBoardId(boardId);
     }
 
+    @Transactional
     @Override
     public List<BoardView> reorderBoardViews(long accountId, long boardId, List<Long> viewIds) {
-        access.requireAccess(accountId, boardId);
+        access.requireEdit(accountId, boardId);
 
         return boardViewRepository.saveAll(
                 Ordering.reorder(viewIds,
@@ -50,39 +52,38 @@ public class BoardViewServiceImpl implements BoardViewService {
         return boardViewRepository.findAccessibleByAccountId(boardViewId, accountId);
     }
 
+    @Transactional
     @Override
     public BoardView createBoardView(long accountId, BoardView boardView) {
         Long boardId = boardView.getBoardId();
         if (boardId == null) {
             throw new DomainValidationException("boardId", "Board ID is required");
         }
-        access.requireAccess(accountId, boardId);
+        access.requireEdit(accountId, boardId);
 
         return boardViewRepository.save(boardView);
     }
 
+    @Transactional
     @Override
     public BoardView duplicateBoardView(long accountId, long boardViewId, String boardName) {
-        return boardViewRepository.save(
-                getBoardView(accountId, boardViewId)
-                        .orElseThrow(() -> new BoardViewNotFoundException(boardViewId))
-                        .duplicate(boardName));
+        return boardViewRepository.save(requireEditableView(accountId, boardViewId).duplicate(boardName));
     }
 
+    @Transactional
     @Override
     public BoardView updateBoardViewDetails(long accountId, long viewId, String name) {
-        BoardView boardView = getBoardView(accountId, viewId)
-                .orElseThrow(() -> new BoardViewNotFoundException(viewId));
+        BoardView boardView = requireEditableView(accountId, viewId);
 
         boardView.setName(name);
 
         return boardViewRepository.save(boardView);
     }
 
+    @Transactional
     @Override
     public BoardView updateSortingOfBoardView(long accountId, long viewId, BoardView.SortBy sortBy, BoardView.SortDirection sortDirection) {
-        BoardView boardView = getBoardView(accountId, viewId)
-                .orElseThrow(() -> new BoardViewNotFoundException(viewId));
+        BoardView boardView = requireEditableView(accountId, viewId);
 
         boardView.setSortBy(sortBy);
         boardView.setSortDirection(sortDirection);
@@ -90,10 +91,10 @@ public class BoardViewServiceImpl implements BoardViewService {
         return boardViewRepository.save(boardView);
     }
 
+    @Transactional
     @Override
     public BoardView replaceFilterRules(long accountId, long viewId, List<FilterRule> rules) {
-        BoardView view = getBoardView(accountId, viewId)
-                .orElseThrow(() -> new BoardViewNotFoundException(viewId));
+        BoardView view = requireEditableView(accountId, viewId);
 
         List<FilterRule> replacement = List.copyOf(rules);
 
@@ -114,5 +115,12 @@ public class BoardViewServiceImpl implements BoardViewService {
 
         view.setFilterRules(replacement);
         return boardViewRepository.save(view);
+    }
+
+    private BoardView requireEditableView(long accountId, long viewId) {
+        BoardView view = getBoardView(accountId, viewId)
+                .orElseThrow(() -> new BoardViewNotFoundException(viewId));
+        access.requireEdit(accountId, view.getBoardId());
+        return view;
     }
 }

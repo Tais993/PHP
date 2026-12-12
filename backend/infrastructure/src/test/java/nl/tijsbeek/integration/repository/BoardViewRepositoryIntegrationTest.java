@@ -84,7 +84,9 @@ class BoardViewRepositoryIntegrationTest extends IntegrationTestBase {
         BoardView sharedView = saveView(sharedBoard, "Shared view", 0);
         BoardView privateView = saveView(createBoard("Private"), "Private view", 0);
         long member = createAccount("member@example.com");
-        jdbcTemplate.update("INSERT INTO board_member (board_id, account_id) VALUES (?, ?)", sharedBoard.getId(), member);
+        jdbcTemplate.update("INSERT INTO board_access (board_id, account_id, role) VALUES (?, ?, 'OWNER')",
+                sharedBoard.getId(), ownerAccountId());
+        jdbcTemplate.update("INSERT INTO board_access (board_id, account_id, role) VALUES (?, ?, 'EDITOR')", sharedBoard.getId(), member);
 
         assertThat(boardViewRepository.findAccessibleByAccountId(sharedView.getId(), ownerAccountId()))
                 .hasValueSatisfying(view -> assertThat(view.getId()).isEqualTo(sharedView.getId()));
@@ -354,7 +356,7 @@ class BoardViewRepositoryIntegrationTest extends IntegrationTestBase {
     }
 
     private Board createBoard(String title) {
-        return boardRepository.save(new Board(null, ownerAccountId(), title, "Description for " + title));
+        return boardRepository.save(new Board(null, title, "Description for " + title));
     }
 
     private BoardView saveView(Board board, String name, int position) {

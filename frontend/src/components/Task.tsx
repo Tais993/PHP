@@ -35,8 +35,8 @@ export function Task({ task, isDragging, onDragStart, onDragEnd, onOpen }: Reado
             w="100%"
             bg="white"
             shadow="xs"
-            draggable
-            onDragStart={handleDragStart}
+            draggable={Boolean(onDragStart)}
+            onDragStart={onDragStart ? handleDragStart : undefined}
             onDragEnd={handleDragEnd}
             onClick={() => {
                 if (isDragging) return;
@@ -44,7 +44,7 @@ export function Task({ task, isDragging, onDragStart, onDragEnd, onOpen }: Reado
                 onOpen(task.id);
             }}
             style={{
-                cursor: 'grab',
+                cursor: onDragStart ? 'grab' : 'pointer',
                 userSelect: 'none',
                 // Ensures smooth rendering of the drag image
                 boxSizing: 'border-box',

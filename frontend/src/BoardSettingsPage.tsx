@@ -100,6 +100,7 @@ export default function BoardSettingsPage() {
     const validId = boardId !== undefined && /^[1-9]\d*$/.test(boardId) && Number.isSafeInteger(id);
     const {boards, loading, error, updateBoard} = context;
     const board = validId ? boards.find(board => board.id === id) : undefined;
+    const canEdit = board?.role === 'EDITOR' || board?.role === 'OWNER';
 
     return (
         <Container size="sm" py="xl">
@@ -118,8 +119,13 @@ export default function BoardSettingsPage() {
                 {validId && !loading && !error && !board && <Alert role="alert" color="red">Board not found.</Alert>}
                 {board && (
                     <Stack key={board.id} gap="lg">
-                        <BoardSettingsForm board={board} onSave={changes => updateBoard(board.id, changes)}/>
-                        <BoardStatusSettings boardId={board.id}/>
+                        {!canEdit ? (
+                            <Paper withBorder p="lg">
+                                <Title order={2} size="h3">{board.title}</Title>
+                                {board.description && <Text style={{whiteSpace: 'pre-wrap'}}>{board.description}</Text>}
+                            </Paper>
+                        ) : <BoardSettingsForm board={board} onSave={changes => updateBoard(board.id, changes)}/>}
+                        <BoardStatusSettings boardId={board.id} readOnly={!canEdit}/>
                     </Stack>
                 )}
             </Stack>

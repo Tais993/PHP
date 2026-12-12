@@ -7,6 +7,7 @@ import type {useHorizontalReordering} from '../../hooks/useHorizontalReordering.
 
 type BoardColumnProps = {
     group: TaskViewData['groups'][string];
+    canEdit: boolean;
     canReorderStatuses: boolean;
     statusDrag: ReturnType<typeof useHorizontalReordering>;
     draggedTaskId: number | null;
@@ -21,6 +22,7 @@ type BoardColumnProps = {
 
 export default function BoardColumn({
                                         group: { id, name, items },
+                                        canEdit,
                                         canReorderStatuses,
                                         statusDrag,
                                         draggedTaskId,
@@ -44,16 +46,19 @@ export default function BoardColumn({
             withBorder
             radius="sm"
             bg="gray.0"
-            onDragEnter={() => onDragEnter(id)}
+            onDragEnter={canEdit ? () => onDragEnter(id) : undefined}
             onDragOver={event => {
+                if (!canEdit) return;
                 if (statusDrag.draggedId === null) onDragOver(event, id);
                 else if (id !== null) statusDrag.dragOver(event, id);
             }}
             onDragLeave={event => {
+                if (!canEdit) return;
                 if (statusDrag.draggedId === null) onDragLeave(event);
                 else if (id !== null) statusDrag.dragLeave(event, id);
             }}
             onDrop={event => {
+                if (!canEdit) return;
                 if (statusDrag.draggedId === null) void onDrop(event, id);
                 else if (id !== null) void statusDrag.drop(event, id);
             }}
@@ -88,16 +93,16 @@ export default function BoardColumn({
                 <TaskList
                     tasks={items}
                     draggedTaskId={draggedTaskId}
-                    onDragStart={onTaskDragStart}
-                    onDragEnd={onTaskDragEnd}
+                    onDragStart={canEdit ? onTaskDragStart : undefined}
+                    onDragEnd={canEdit ? onTaskDragEnd : undefined}
                     onOpenTask={onOpenTask}
                 />
-                <AddTaskButton
+                {canEdit && <AddTaskButton
                     statusId={id}
                     fullWidth
                     mt="auto"
                     dataCy={{trigger: 'add-column-task', title: 'task-title', submit: 'create-task'}}
-                />
+                />}
             </Stack>
         </Paper>
     );

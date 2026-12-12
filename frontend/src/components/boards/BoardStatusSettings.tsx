@@ -13,7 +13,7 @@ function orderStatuses(statuses: TaskDataStatus[]) {
     return [...statuses].sort((a, b) => a.position - b.position || a.id - b.id);
 }
 
-export default function BoardStatusSettings({boardId}: { readonly boardId: number }) {
+export default function BoardStatusSettings({boardId, readOnly}: Readonly<{boardId: number; readOnly: boolean}>) {
     const [reloadCount, setReloadCount] = useState(0);
     const [pending, setPending] = useState(false);
     const [action, setAction] = useState<StatusAction | null>(null);
@@ -129,9 +129,9 @@ export default function BoardStatusSettings({boardId}: { readonly boardId: numbe
             <Stack>
                 <Group justify="space-between">
                     <Title id="board-status-heading" order={2} size="h3">Statuses</Title>
-                    <Button variant="default" data-cy="add-status" disabled={busy || !statuses} onClick={() => open({kind: 'add'})}>
+                    {!readOnly && <Button variant="default" data-cy="add-status" disabled={busy || !statuses} onClick={() => open({kind: 'add'})}>
                         Add status
-                    </Button>
+                    </Button>}
                 </Group>
                 {loading && <Text role="status" c="dimmed" data-cy="statuses-loading">Loading statuses...</Text>}
                 {pending && <Text role="status" c="dimmed">Saving status change...</Text>}
@@ -149,7 +149,7 @@ export default function BoardStatusSettings({boardId}: { readonly boardId: numbe
                             <Group component="li" key={status.id} data-cy="status-row" data-status-id={status.id}
                                    justify="space-between" gap="xs">
                                 <Text data-cy="status-row-name" style={{overflowWrap: 'anywhere'}}>{status.name}</Text>
-                                <Group gap={4} wrap="nowrap">
+                                {!readOnly && <Group gap={4} wrap="nowrap">
                                     <ActionIcon variant="default" aria-label={`Move ${status.name} up`}
                                                 data-cy="move-status-up"
                                                 disabled={busy || index === 0}
@@ -165,12 +165,12 @@ export default function BoardStatusSettings({boardId}: { readonly boardId: numbe
                                             aria-label={`Delete ${status.name}`} data-cy="delete-status"
                                             disabled={busy}
                                             onClick={() => open({kind: 'delete', status})}>Delete</Button>
-                                </Group>
+                                </Group>}
                             </Group>
                         ))}
                     </Stack>
                 )}
-                <Modal opened={action !== null} onClose={close} title={actionLabel} centered
+                <Modal opened={!readOnly && action !== null} onClose={close} title={actionLabel} centered
                        closeOnClickOutside={!pending} closeOnEscape={!pending} withCloseButton={!pending}>
                     <form onSubmit={submit} data-cy="status-form">
                         <Stack>

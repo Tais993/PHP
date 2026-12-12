@@ -79,6 +79,22 @@ class BoardViewRepositoryIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void findAccessibleByAccountId_RequiresOwnershipOrMembershipOnTheViewsBoard() {
+        Board sharedBoard = createBoard("Shared");
+        BoardView sharedView = saveView(sharedBoard, "Shared view", 0);
+        BoardView privateView = saveView(createBoard("Private"), "Private view", 0);
+        long member = createAccount("member@example.com");
+        jdbcTemplate.update("INSERT INTO board_member (board_id, account_id) VALUES (?, ?)", sharedBoard.getId(), member);
+
+        assertThat(boardViewRepository.findAccessibleByAccountId(sharedView.getId(), ownerAccountId()))
+                .hasValueSatisfying(view -> assertThat(view.getId()).isEqualTo(sharedView.getId()));
+        assertThat(boardViewRepository.findAccessibleByAccountId(sharedView.getId(), member))
+                .hasValueSatisfying(view -> assertThat(view.getId()).isEqualTo(sharedView.getId()));
+        assertThat(boardViewRepository.findAccessibleByAccountId(privateView.getId(), member)).isEmpty();
+        assertThat(boardViewRepository.findAccessibleByAccountId(Long.MAX_VALUE, member)).isEmpty();
+    }
+
+    @Test
     void insertView_WithoutFilterRules_DefaultsToEmptyList() {
         // Arrange
         Board board = createBoard("BoardOne");

@@ -9,34 +9,27 @@ import java.util.Optional;
 
 public interface BoardViewService {
 
+    @Transactional
+    BoardView createBoardView(long accountId, BoardView boardView);
 
     @Transactional
-    List<BoardView> getBoardViews(final long boardId);
+    BoardView duplicateBoardView(long accountId, long boardViewId, String boardName);
 
     @Transactional
-    List<BoardView> reorderBoardViews(long boardId, List<Long> viewIds);
+    List<BoardView> getBoardViews(long accountId, long boardId);
 
     @Transactional
-    void deleteBoardView(final long boardViewId);
+    Optional<BoardView> getBoardView(long accountId, long boardViewId);
 
     @Transactional
-    Optional<BoardView> getBoardView(final long boardViewId);
+    BoardView updateBoardViewDetails(long accountId, long viewId, String name);
 
     @Transactional
-    BoardView createBoardView(final BoardView boardView);
+    BoardView updateSortingOfBoardView(long accountId, long viewId, BoardView.SortBy sortBy, BoardView.SortDirection sortDirection);
 
     @Transactional
-    BoardView duplicateBoardView(long boardViewId, String boardName);
+    BoardView replaceFilterRules(long accountId, long viewId, List<FilterRule> rules);
 
     @Transactional
-    BoardView updateBoardView(BoardView boardView);
-
-    @Transactional
-    BoardView updateBoardViewDetails(long viewId, String name);
-
-    @Transactional
-    BoardView updateSortingOfBoardView(long viewId, BoardView.SortBy sortBy, BoardView.SortDirection sortDirection);
-
-    @Transactional
-    BoardView replaceFilterRules(long viewId, List<FilterRule> rules);
+    List<BoardView> reorderBoardViews(long accountId, long boardId, List<Long> viewIds);
 }

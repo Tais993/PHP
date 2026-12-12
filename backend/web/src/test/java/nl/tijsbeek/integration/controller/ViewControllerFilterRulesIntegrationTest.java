@@ -17,7 +17,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.auth.signing-key=" + IntegrationTestBase.SIGNING_KEY)
 @IntegrationTest
 @AutoConfigureMockMvc
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
@@ -37,7 +37,7 @@ class ViewControllerFilterRulesIntegrationTest extends IntegrationTestBase {
         createTask(1L, "Update documentation", statusId);
         long viewId = createView(1L);
 
-        mockMvc.perform(put("/views/{id}/filter-rules", viewId)
+        performAsOwner(mockMvc, put("/views/{id}/filter-rules", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"filterRules":[{"field":"TITLE","operator":"CONTAINS","values":["AUTH"]}]}
@@ -47,22 +47,22 @@ class ViewControllerFilterRulesIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.filterRules[0].operator").value("CONTAINS"))
                 .andExpect(jsonPath("$.filterRules[0].values[0]").value("AUTH"));
 
-        mockMvc.perform(get("/views/{id}", viewId))
+        performAsOwner(mockMvc, get("/views/{id}", viewId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.filterRules[0].values[0]").value("AUTH"));
-        mockMvc.perform(get("/boards/{id}/views", 1L))
+        performAsOwner(mockMvc, get("/boards/{id}/views", 1L))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id == " + viewId + ")].filterRules[0].values[0]", contains("AUTH")));
-        mockMvc.perform(get("/views/{id}/tasks", viewId))
+        performAsOwner(mockMvc, get("/views/{id}/tasks", viewId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.groups.*.items[*].title", contains("Fix authentication")));
 
-        mockMvc.perform(put("/views/{id}/filter-rules", viewId)
+        performAsOwner(mockMvc, put("/views/{id}/filter-rules", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"filterRules\":[]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.filterRules").isEmpty());
-        mockMvc.perform(get("/views/{id}/tasks", viewId))
+        performAsOwner(mockMvc, get("/views/{id}/tasks", viewId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.groups.*.items[*].title", contains("Fix authentication", "Update documentation")));
     }
@@ -71,11 +71,11 @@ class ViewControllerFilterRulesIntegrationTest extends IntegrationTestBase {
     void replaceFilterRules_RejectsInvalidRequest() throws Exception {
         long viewId = createView(1L);
 
-        mockMvc.perform(put("/views/{id}/filter-rules", viewId)
+        performAsOwner(mockMvc, put("/views/{id}/filter-rules", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest());
-        expectProblem(mockMvc.perform(put("/views/{id}/filter-rules", viewId)
+        expectProblem(performAsOwner(mockMvc, put("/views/{id}/filter-rules", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"filterRules":[
@@ -85,7 +85,7 @@ class ViewControllerFilterRulesIntegrationTest extends IntegrationTestBase {
                                 """)),
                 HttpStatus.BAD_REQUEST)
                 .andExpect(jsonPath("$.field").value("filterRules[1].operator"));
-        expectProblem(mockMvc.perform(put("/views/{id}/filter-rules", viewId)
+        expectProblem(performAsOwner(mockMvc, put("/views/{id}/filter-rules", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"filterRules":[{"operator":"CONTAINS","values":["Task"]}]}
@@ -100,7 +100,7 @@ class ViewControllerFilterRulesIntegrationTest extends IntegrationTestBase {
         long otherBoardId = createBoard("Other board", "");
         long otherStatusId = createStatus(otherBoardId, "To do", 0);
 
-        expectInvalidFilterRules(mockMvc.perform(put("/views/{id}/filter-rules", viewId)
+        expectInvalidFilterRules(performAsOwner(mockMvc, put("/views/{id}/filter-rules", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"filterRules":[{"field":"STATUS","operator":"IN","values":["%d"]}]}
@@ -109,7 +109,7 @@ class ViewControllerFilterRulesIntegrationTest extends IntegrationTestBase {
 
     @Test
     void replaceFilterRules_MissingView_ReturnsNotFound() throws Exception {
-        mockMvc.perform(put("/views/{id}/filter-rules", Long.MAX_VALUE)
+        performAsOwner(mockMvc, put("/views/{id}/filter-rules", Long.MAX_VALUE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"filterRules\":[]}"))
                 .andExpect(status().isNotFound());
@@ -125,7 +125,7 @@ class ViewControllerFilterRulesIntegrationTest extends IntegrationTestBase {
         long viewId = createView(1L);
 
         // Act & Assert
-        mockMvc.perform(put("/views/{id}/filter-rules", viewId)
+        performAsOwner(mockMvc, put("/views/{id}/filter-rules", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"filterRules":[{"field":"STATUS","operator":"IN","values":["%d"]}]}
@@ -135,7 +135,7 @@ class ViewControllerFilterRulesIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.filterRules[0].operator").value("IN"))
                 .andExpect(jsonPath("$.filterRules[0].values[0]").value(Long.toString(todoId)));
 
-        mockMvc.perform(get("/views/{id}/tasks", viewId))
+        performAsOwner(mockMvc, get("/views/{id}/tasks", viewId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.groups.*.items[*].title", contains("Open task")));
     }
@@ -146,7 +146,7 @@ class ViewControllerFilterRulesIntegrationTest extends IntegrationTestBase {
         long viewId = createView(1L);
 
         // Act & Assert
-        mockMvc.perform(put("/views/{id}/filter-rules", viewId)
+        performAsOwner(mockMvc, put("/views/{id}/filter-rules", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"filterRules":[{"field":"DUE_DATE","operator":"IS_NULL"}]}
@@ -157,7 +157,7 @@ class ViewControllerFilterRulesIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.filterRules[0].values").isArray())
                 .andExpect(jsonPath("$.filterRules[0].values").isEmpty());
 
-        mockMvc.perform(get("/views/{id}", viewId))
+        performAsOwner(mockMvc, get("/views/{id}", viewId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.filterRules[0].values").isArray())
                 .andExpect(jsonPath("$.filterRules[0].values").isEmpty());
@@ -169,7 +169,7 @@ class ViewControllerFilterRulesIntegrationTest extends IntegrationTestBase {
         long viewId = createView(1L);
 
         // Act & Assert
-        mockMvc.perform(put("/views/{id}/filter-rules", viewId)
+        performAsOwner(mockMvc, put("/views/{id}/filter-rules", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"filterRules":[null]}

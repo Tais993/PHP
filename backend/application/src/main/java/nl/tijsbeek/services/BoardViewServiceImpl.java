@@ -2,10 +2,9 @@ package nl.tijsbeek.services;
 
 import nl.tijsbeek.entities.BoardView;
 import nl.tijsbeek.entities.FilterRule;
-import nl.tijsbeek.exceptions.BoardNotFoundException;
 import nl.tijsbeek.exceptions.BoardViewNotFoundException;
+import nl.tijsbeek.exceptions.DomainValidationException;
 import nl.tijsbeek.exceptions.InvalidFilterRulesException;
-import nl.tijsbeek.interfaces.repositories.BoardRepository;
 import nl.tijsbeek.interfaces.repositories.BoardStatusRepository;
 import nl.tijsbeek.interfaces.repositories.BoardViewRepository;
 import nl.tijsbeek.interfaces.services.BoardViewService;
@@ -19,25 +18,24 @@ public class BoardViewServiceImpl implements BoardViewService {
 
     private final BoardViewRepository boardViewRepository;
     private final BoardStatusRepository boardStatusRepository;
-    private final BoardRepository boardRepository;
+    private final BoardAccessPolicy access;
 
     public BoardViewServiceImpl(BoardViewRepository boardViewRepository, BoardStatusRepository boardStatusRepository,
-                                BoardRepository boardRepository) {
+                                BoardAccessPolicy access) {
         this.boardViewRepository = boardViewRepository;
         this.boardStatusRepository = boardStatusRepository;
-        this.boardRepository = boardRepository;
+        this.access = access;
     }
 
     @Override
-    public List<BoardView> getBoardViews(long boardId) {
+    public List<BoardView> getBoardViews(long accountId, long boardId) {
+        access.requireAccess(accountId, boardId);
         return boardViewRepository.findAllByBoardId(boardId);
     }
 
     @Override
-    public List<BoardView> reorderBoardViews(long boardId, List<Long> viewIds) {
-        if (!boardRepository.existsById(boardId)) {
-            throw new BoardNotFoundException(boardId);
-        }
+    public List<BoardView> reorderBoardViews(long accountId, long boardId, List<Long> viewIds) {
+        access.requireAccess(accountId, boardId);
 
         return boardViewRepository.saveAll(
                 Ordering.reorder(viewIds,
@@ -48,51 +46,42 @@ public class BoardViewServiceImpl implements BoardViewService {
     }
 
     @Override
-    public void deleteBoardView(long boardViewId) {
-        boardViewRepository.deleteById(boardViewId);
+    public Optional<BoardView> getBoardView(long accountId, long boardViewId) {
+        return boardViewRepository.findAccessibleByAccountId(boardViewId, accountId);
     }
 
     @Override
-    public Optional<BoardView> getBoardView(long boardViewId) {
-        return boardViewRepository.findById(boardViewId);
-    }
-
-    @Override
-    public BoardView createBoardView(BoardView boardView) {
+    public BoardView createBoardView(long accountId, BoardView boardView) {
         Long boardId = boardView.getBoardId();
-        if (boardId != null && !boardRepository.existsById(boardId)) {
-            throw new BoardNotFoundException(boardId);
+        if (boardId == null) {
+            throw new DomainValidationException("boardId", "Board ID is required");
         }
+        access.requireAccess(accountId, boardId);
 
         return boardViewRepository.save(boardView);
     }
 
     @Override
-    public BoardView duplicateBoardView(long boardViewId, String boardName) {
+    public BoardView duplicateBoardView(long accountId, long boardViewId, String boardName) {
         return boardViewRepository.save(
-                boardViewRepository.findById(boardViewId)
+                getBoardView(accountId, boardViewId)
                         .orElseThrow(() -> new BoardViewNotFoundException(boardViewId))
                         .duplicate(boardName));
     }
 
     @Override
-    public BoardView updateBoardView(BoardView boardView) {
-        return boardViewRepository.save(boardView);
-    }
-
-    @Override
-    public BoardView updateBoardViewDetails(long viewId, String name) {
-        BoardView boardView = boardViewRepository.findById(viewId)
+    public BoardView updateBoardViewDetails(long accountId, long viewId, String name) {
+        BoardView boardView = getBoardView(accountId, viewId)
                 .orElseThrow(() -> new BoardViewNotFoundException(viewId));
 
         boardView.setName(name);
 
-        return updateBoardView(boardView);
+        return boardViewRepository.save(boardView);
     }
 
     @Override
-    public BoardView updateSortingOfBoardView(long viewId, BoardView.SortBy sortBy, BoardView.SortDirection sortDirection) {
-        BoardView boardView = boardViewRepository.findById(viewId)
+    public BoardView updateSortingOfBoardView(long accountId, long viewId, BoardView.SortBy sortBy, BoardView.SortDirection sortDirection) {
+        BoardView boardView = getBoardView(accountId, viewId)
                 .orElseThrow(() -> new BoardViewNotFoundException(viewId));
 
         boardView.setSortBy(sortBy);
@@ -102,8 +91,8 @@ public class BoardViewServiceImpl implements BoardViewService {
     }
 
     @Override
-    public BoardView replaceFilterRules(long viewId, List<FilterRule> rules) {
-        BoardView view = boardViewRepository.findById(viewId)
+    public BoardView replaceFilterRules(long accountId, long viewId, List<FilterRule> rules) {
+        BoardView view = getBoardView(accountId, viewId)
                 .orElseThrow(() -> new BoardViewNotFoundException(viewId));
 
         List<FilterRule> replacement = List.copyOf(rules);

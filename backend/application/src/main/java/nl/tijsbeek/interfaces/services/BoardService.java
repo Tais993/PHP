@@ -9,17 +9,17 @@ import java.util.Optional;
 public interface BoardService {
 
     @Transactional
-    Board createBoard(Board board);
+    Board createBoard(long accountId, String title, String description);
 
     @Transactional
-    Optional<Board> getBoard(long id);
+    Optional<Board> getBoard(long accountId, long id);
 
     @Transactional
-    List<Board> getAllBoards();
+    List<Board> getAllBoards(long accountId);
 
     @Transactional
-    Board updateBoard(long id, FieldUpdate<String> title, FieldUpdate<String> description);
+    Board updateBoard(long accountId, long id, FieldUpdate<String> title, FieldUpdate<String> description);
 
     @Transactional
-    void deleteBoard(long id);
+    void deleteBoard(long accountId, long id);
 }

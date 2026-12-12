@@ -9,6 +9,8 @@ public interface BoardViewRepository {
 
     Optional<BoardView> findById(long id);
 
+    Optional<BoardView> findAccessibleByAccountId(long boardViewId, long accountId);
+
     List<BoardView> findAll();
 
     List<BoardView> findAllByBoardId(long boardId);

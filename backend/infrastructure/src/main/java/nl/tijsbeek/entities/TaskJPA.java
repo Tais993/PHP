@@ -19,6 +19,10 @@ public class TaskJPA {
     @Column(name = "board_id", nullable = false)
     private Long boardId;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "board_id", insertable = false, updatable = false)
+    private BoardJPA board;
+
     @Column(name = "title", nullable = false, length = MAX_TITLE_LENGTH)
     private String title;
 

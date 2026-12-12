@@ -6,10 +6,9 @@ import nl.tijsbeek.entities.Task;
 import nl.tijsbeek.exceptions.BoardViewNotFoundException;
 import nl.tijsbeek.exceptions.InvalidTaskReferenceException;
 import nl.tijsbeek.exceptions.TaskNotFoundException;
-import nl.tijsbeek.interfaces.repositories.BoardRepository;
 import nl.tijsbeek.interfaces.repositories.BoardStatusRepository;
-import nl.tijsbeek.interfaces.repositories.BoardViewRepository;
 import nl.tijsbeek.interfaces.repositories.TaskRepository;
+import nl.tijsbeek.interfaces.services.BoardViewService;
 import nl.tijsbeek.interfaces.services.FieldUpdate;
 import nl.tijsbeek.interfaces.services.TaskGroupingService;
 import nl.tijsbeek.interfaces.services.TaskService;
@@ -25,27 +24,27 @@ import java.util.Optional;
 public class TaskServiceImpl implements TaskService {
 
     private final TaskRepository taskRepository;
-    private final BoardViewRepository boardViewRepository;
-    private final BoardRepository boardRepository;
+    private final BoardViewService boardViewService;
     private final BoardStatusRepository boardStatusRepository;
     private final TaskGroupingService taskGroupingService;
+    private final BoardAccessPolicy access;
 
-    public TaskServiceImpl(TaskRepository taskRepository, BoardViewRepository boardViewRepository, BoardRepository boardRepository, BoardStatusRepository boardStatusRepository, TaskGroupingService taskGroupingService) {
+    public TaskServiceImpl(TaskRepository taskRepository, BoardViewService boardViewService,
+                           BoardStatusRepository boardStatusRepository, TaskGroupingService taskGroupingService,
+                           BoardAccessPolicy access) {
         this.taskRepository = taskRepository;
-        this.boardViewRepository = boardViewRepository;
-        this.boardRepository = boardRepository;
+        this.boardViewService = boardViewService;
         this.boardStatusRepository = boardStatusRepository;
         this.taskGroupingService = taskGroupingService;
+        this.access = access;
     }
 
     @Transactional
     @Override
-    public Task createTask(String title, Long boardId, String description, Long statusId) {
+    public Task createTask(long accountId, String title, Long boardId, String description, Long statusId) {
         long selectedBoardId = boardId == null ? 1L : boardId;
 
-        if (!boardRepository.existsById(selectedBoardId)) {
-            throw new InvalidTaskReferenceException("Board with ID " + selectedBoardId + " was not found");
-        }
+        access.requireAccess(accountId, selectedBoardId);
 
         BoardStatus status = null;
         if (statusId != null) {
@@ -60,28 +59,31 @@ public class TaskServiceImpl implements TaskService {
 
     @Transactional
     @Override
-    public void deleteTask(long id) {
+    public void deleteTask(long accountId, long id) {
+        getTask(accountId, id).orElseThrow(() -> new TaskNotFoundException(id));
         taskRepository.deleteById(id);
     }
 
     @Transactional(readOnly = true)
     @Override
-    public Optional<Task> getTask(long id) {
-        return taskRepository.findById(id);
-    }
-
-    public List<Task> getAllTasks() {
-        return taskRepository.findAll();
+    public Optional<Task> getTask(long accountId, long id) {
+        return taskRepository.findAccessibleByAccountId(id, accountId);
     }
 
     @Override
-    public List<Task> getAllTasksByBoardId(long boardId) {
+    public List<Task> getAllTasks(long accountId) {
+        return taskRepository.findAllAccessibleByAccountId(accountId);
+    }
+
+    @Override
+    public List<Task> getAllTasksByBoardId(long accountId, long boardId) {
+        access.requireAccess(accountId, boardId);
         return taskRepository.findAllByBoardId(boardId);
     }
 
     @Override
-    public TaskViewResult getTasksOfBoardView(long boardViewId) {
-        BoardView view = boardViewRepository.findById(boardViewId)
+    public TaskViewResult getTasksOfBoardView(long accountId, long boardViewId) {
+        BoardView view = boardViewService.getBoardView(accountId, boardViewId)
                 .orElseThrow(() -> new BoardViewNotFoundException(boardViewId));
 
         List<Task> tasks = taskRepository.findAllForView(view);
@@ -94,13 +96,14 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     public Task updateTask(
+            long accountId,
             long taskId,
             FieldUpdate<String> title,
             FieldUpdate<String> description,
             FieldUpdate<LocalDateTime> dueDate,
             FieldUpdate<Long> statusId
     ) {
-        Task task = taskRepository.findById(taskId)
+        Task task = getTask(accountId, taskId)
                 .orElseThrow(() -> new TaskNotFoundException(taskId));
 
         if (title.supplied()) {

@@ -9,6 +9,12 @@ public interface BoardRepository {
 
     boolean existsById(long id);
 
+    boolean existsByIdAndOwnerAccountId(long boardId, long accountId);
+
+    boolean existsAccessibleByAccountId(long boardId, long accountId);
+
+    Optional<Board> findAccessibleByAccountId(long boardId, long accountId);
+
     Optional<Board> findById(long id);
 
     List<Board> findAll();

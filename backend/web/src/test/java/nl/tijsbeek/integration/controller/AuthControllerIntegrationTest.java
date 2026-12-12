@@ -33,14 +33,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
-        "app.auth.signing-key=" + AuthControllerIntegrationTest.SIGNING_KEY,
+        "app.auth.signing-key=" + IntegrationTestBase.SIGNING_KEY,
         "app.auth.token-expiry-seconds=" + AuthControllerIntegrationTest.EXPIRY_SECONDS
 })
 @IntegrationTest
 @AutoConfigureMockMvc
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
 class AuthControllerIntegrationTest extends IntegrationTestBase {
-    static final String SIGNING_KEY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
     static final int EXPIRY_SECONDS = 900;
     private static final String EMAIL = "ada@example.com";
     private static final String PASSWORD = " full-length test password ";
@@ -114,7 +113,8 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
                 .isEqualTo(accountId);
         credentials("/login", EMAIL, PASSWORD).andExpect(status().isOk());
 
-        mockMvc.perform(delete("/api/boards/{id}", boardId).contextPath("/api"))
+        mockMvc.perform(delete("/api/boards/{id}", boardId).contextPath("/api")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isNoContent());
         deleteAccount(token).andExpect(status().isNoContent());
     }
@@ -170,8 +170,11 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void boardsRemainPublicWhenTokenIssuanceIsEnabled() throws Exception {
+    void boardsRequireAuthenticationWhenTokenIssuanceIsEnabled() throws Exception {
         mockMvc.perform(get("/api/boards").contextPath("/api"))
+                .andExpect(status().isUnauthorized());
+
+        performAsOwner(mockMvc, get("/api/boards").contextPath("/api"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].title").value("Inbox"));
     }

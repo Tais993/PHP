@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.auth.signing-key=" + IntegrationTestBase.SIGNING_KEY)
 @IntegrationTest
 @AutoConfigureMockMvc
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
@@ -48,7 +48,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
 
     @Test
     void getFakeTaskById_ReturnsNotFound() throws Exception {
-        expectProblem(mockMvc.perform(get("/tasks/{id}", "9999")), HttpStatus.NOT_FOUND);
+        expectProblem(performAsOwner(mockMvc, get("/tasks/{id}", "9999")), HttpStatus.NOT_FOUND);
     }
 
     @Test
@@ -62,7 +62,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
                 statusId
         );
 
-        MvcResult result = mockMvc.perform(
+        MvcResult result = performAsOwner(mockMvc,
                         post("/tasks")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request))
@@ -83,12 +83,12 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
 
         long taskId = createdTask.id();
 
-        mockMvc.perform(
+        performAsOwner(mockMvc,
                         delete("/tasks/{id}", taskId)
                 )
                 .andExpect(status().isNoContent());
 
-        mockMvc.perform(
+        performAsOwner(mockMvc,
                         get("/tasks/{id}", taskId)
                 )
                 .andExpect(status().isNotFound());
@@ -106,7 +106,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
                 selectedStatusId
         );
 
-        MvcResult result = mockMvc.perform(
+        MvcResult result = performAsOwner(mockMvc,
                         post("/tasks")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request))
@@ -126,7 +126,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
                 TaskResponse.class
         ).id();
 
-        mockMvc.perform(get("/tasks/{id}", taskId))
+        performAsOwner(mockMvc, get("/tasks/{id}", taskId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(taskId))
                 .andExpect(jsonPath("$.boardId").value(1L))
@@ -160,7 +160,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
         );
 
         // Create first task
-        mockMvc.perform(
+        performAsOwner(mockMvc,
                         post("/tasks")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request1))
@@ -168,7 +168,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isCreated());
 
         // Create second task
-        mockMvc.perform(
+        performAsOwner(mockMvc,
                         post("/tasks")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request2))
@@ -176,7 +176,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isCreated());
 
         // Act
-        byte[] response = mockMvc.perform(get("/tasks"))
+        byte[] response = performAsOwner(mockMvc, get("/tasks"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id").value(everyItem(instanceOf(Number.class))))
                 .andReturn().getResponse().getContentAsByteArray();
@@ -206,7 +206,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
                 null
         );
 
-        MvcResult result = mockMvc.perform(
+        MvcResult result = performAsOwner(mockMvc,
                         post("/tasks")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request))
@@ -224,7 +224,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
                 TaskResponse.class
         ).id();
 
-        mockMvc.perform(get("/tasks/{id}", taskId))
+        performAsOwner(mockMvc, get("/tasks/{id}", taskId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(taskId))
                 .andExpect(jsonPath("$.boardId").value(1L))
@@ -233,13 +233,13 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.status").value(nullValue()))
                 .andExpect(jsonPath("$.createdAt").isNotEmpty());
 
-        mockMvc.perform(get("/tasks"))
+        performAsOwner(mockMvc, get("/tasks"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(taskId))
                 .andExpect(jsonPath("$[0].status").value(nullValue()));
 
-        mockMvc.perform(get("/boards/{id}/tasks", 1L))
+        performAsOwner(mockMvc, get("/boards/{id}/tasks", 1L))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(taskId))
@@ -257,7 +257,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
                 statusId
         );
 
-        MvcResult result = mockMvc.perform(
+        MvcResult result = performAsOwner(mockMvc,
                         post("/tasks")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(request))
@@ -277,7 +277,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
                 TaskResponse.class
         ).id();
 
-        mockMvc.perform(get("/tasks/{id}", taskId))
+        performAsOwner(mockMvc, get("/tasks/{id}", taskId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(taskId))
                 .andExpect(jsonPath("$.boardId").value(1L))
@@ -317,12 +317,17 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
                 requestedStatusId
         );
 
+        HttpStatus expectedStatus = switch (invalidReference) {
+            case MISSING_BOARD, MISSING_BOARD_WITHOUT_STATUS -> HttpStatus.NOT_FOUND;
+            default -> HttpStatus.BAD_REQUEST;
+        };
+
         // Act & Assert
         try {
-            expectProblem(mockMvc.perform(post("/tasks")
+            expectProblem(performAsOwner(mockMvc, post("/tasks")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request))),
-                    HttpStatus.BAD_REQUEST);
+                    expectedStatus);
         } finally {
             // Verify existing tasks remain unchanged and no task was created
             assertThat(readTaskRows()).isEqualTo(tasksBefore);
@@ -336,7 +341,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
     @Test
     void createTask_MalformedJson_ReturnsBadRequestProblemDetail() throws Exception {
         // Act & Assert
-        expectProblem(mockMvc.perform(post("/tasks")
+        expectProblem(performAsOwner(mockMvc, post("/tasks")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":")),
                 HttpStatus.BAD_REQUEST);
@@ -344,7 +349,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
 
     @Test
     void createTask_MissingDescription_ReturnsFieldError() throws Exception {
-        expectProblem(mockMvc.perform(post("/tasks")
+        expectProblem(performAsOwner(mockMvc, post("/tasks")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title":"New task"}
@@ -358,7 +363,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
     void updateTask_NullDescription_ReturnsFieldErrorAndKeepsOriginalTask() throws Exception {
         long taskId = createTask(1L, "Original title", "Original description", null);
 
-        expectProblem(mockMvc.perform(patch("/tasks/{id}", taskId)
+        expectProblem(performAsOwner(mockMvc, patch("/tasks/{id}", taskId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title":"Updated title", "description":null}
@@ -366,7 +371,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
                 HttpStatus.BAD_REQUEST)
                 .andExpect(jsonPath("$.field").value("description"));
 
-        mockMvc.perform(get("/tasks/{id}", taskId))
+        performAsOwner(mockMvc, get("/tasks/{id}", taskId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Original title"))
                 .andExpect(jsonPath("$.description").value("Original description"));
@@ -380,7 +385,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
         LocalDateTime dueDate = LocalDateTime.parse("2026-12-01T14:30:45");
         jdbcTemplate.update("UPDATE task SET due_date = ? WHERE id = ?", dueDate, taskId);
 
-        mockMvc.perform(patch("/tasks/{id}", taskId)
+        performAsOwner(mockMvc, patch("/tasks/{id}", taskId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("status", doneStatusId))))
                 .andExpect(status().isOk())
@@ -392,7 +397,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.status.id").value(doneStatusId))
                 .andExpect(jsonPath("$.status.name").value("done"));
 
-        mockMvc.perform(get("/tasks/{id}", taskId))
+        performAsOwner(mockMvc, get("/tasks/{id}", taskId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Test task"))
                 .andExpect(jsonPath("$.description").value("Description"))
@@ -411,7 +416,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
                 "dueDate", "2026-12-01T14:30:45"
         );
 
-        mockMvc.perform(patch("/tasks/{id}", taskId)
+        performAsOwner(mockMvc, patch("/tasks/{id}", taskId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -421,7 +426,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.dueDate").value("2026-12-01T14:30:45"))
                 .andExpect(jsonPath("$.status.id").value(statusId));
 
-        mockMvc.perform(get("/tasks/{id}", taskId))
+        performAsOwner(mockMvc, get("/tasks/{id}", taskId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Updated task"))
                 .andExpect(jsonPath("$.description").value("Updated description"))
@@ -436,7 +441,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
         LocalDateTime dueDate = LocalDateTime.parse("2026-12-01T14:30:45");
         jdbcTemplate.update("UPDATE task SET due_date = ? WHERE id = ?", dueDate, taskId);
 
-        mockMvc.perform(patch("/tasks/{id}", taskId)
+        performAsOwner(mockMvc, patch("/tasks/{id}", taskId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"dueDate\": null}"))
                 .andExpect(status().isOk())
@@ -444,7 +449,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.dueDate").value(nullValue()))
                 .andExpect(jsonPath("$.status.id").value(statusId));
 
-        mockMvc.perform(get("/tasks/{id}", taskId))
+        performAsOwner(mockMvc, get("/tasks/{id}", taskId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.dueDate").value(nullValue()))
                 .andExpect(jsonPath("$.status.id").value(statusId));
@@ -455,14 +460,14 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
         long statusId = createStatus(1L, "todo", 0);
         long taskId = createTask(1L, "Test task", "Description", statusId);
 
-        mockMvc.perform(patch("/tasks/{id}", taskId)
+        performAsOwner(mockMvc, patch("/tasks/{id}", taskId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\": null}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(taskId))
                 .andExpect(jsonPath("$.status").value(nullValue()));
 
-        mockMvc.perform(get("/tasks/{id}", taskId))
+        performAsOwner(mockMvc, get("/tasks/{id}", taskId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(nullValue()));
     }
@@ -471,7 +476,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
     void updateTask_NonExistingTask_ReturnsNotFound() throws Exception {
         long statusId = createStatus(1L, "todo", 0);
 
-        mockMvc.perform(patch("/tasks/{id}", 99999L)
+        performAsOwner(mockMvc, patch("/tasks/{id}", 99999L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("status", statusId))))
                 .andExpect(status().isNotFound());
@@ -484,7 +489,7 @@ class TaskControllerIntegrationTest extends IntegrationTestBase {
         long otherStatusId = createStatus(otherBoardId, "other", 0);
         long taskId = createTask(1L, "Test task", "Description", statusId);
 
-        mockMvc.perform(patch("/tasks/{id}", taskId)
+        performAsOwner(mockMvc, patch("/tasks/{id}", taskId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("status", otherStatusId))))
                 .andExpect(status().isBadRequest());

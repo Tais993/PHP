@@ -9,26 +9,20 @@ import java.util.Optional;
 public interface BoardStatusService {
 
     @Transactional
-    BoardStatus createBoardStatus(BoardStatus boardStatus);
+    BoardStatus createBoardStatus(long accountId, BoardStatus boardStatus);
 
     @Transactional
-    List<BoardStatus> createBoardStatuses(List<BoardStatus> boardStatuses);
+    Optional<BoardStatus> getBoardStatus(long accountId, long boardStatusId);
 
     @Transactional
-    Optional<BoardStatus> getBoardStatus(long boardStatusId);
+    List<BoardStatus> getAllByBoardId(long accountId, long boardId);
 
     @Transactional
-    List<BoardStatus> getAllBoardStatuses();
+    BoardStatus updateBoardStatus(long accountId, long boardStatusId, FieldUpdate<String> name);
 
     @Transactional
-    List<BoardStatus> getAllByBoardId(long boardId);
+    List<BoardStatus> reorderBoardStatuses(long accountId, long boardId, List<Long> statusIds);
 
     @Transactional
-    BoardStatus updateBoardStatus(long boardStatusId, FieldUpdate<String> name);
-
-    @Transactional
-    List<BoardStatus> reorderBoardStatuses(long boardId, List<Long> statusIds);
-
-    @Transactional
-    void deleteBoardStatus(long boardStatusId);
+    void deleteBoardStatus(long accountId, long boardStatusId);
 }

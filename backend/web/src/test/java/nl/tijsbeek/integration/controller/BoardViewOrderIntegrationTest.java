@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.auth.signing-key=" + IntegrationTestBase.SIGNING_KEY)
 @IntegrationTest
 @AutoConfigureMockMvc
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
@@ -42,7 +42,7 @@ class BoardViewOrderIntegrationTest extends IntegrationTestBase {
         String body = "{\"viewIds\":[%d,%d,%d]}".formatted(third, first, second);
 
         for (int i = 0; i < 2; i++) {
-            mockMvc.perform(put("/boards/{boardId}/view-order", boardId)
+            performAsOwner(mockMvc, put("/boards/{boardId}/view-order", boardId)
                             .contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0].id").value(third))
@@ -57,13 +57,13 @@ class BoardViewOrderIntegrationTest extends IntegrationTestBase {
                     .andExpect(jsonPath("$[2].position").value(2));
         }
 
-        mockMvc.perform(get("/boards/{boardId}/views", boardId))
+        performAsOwner(mockMvc, get("/boards/{boardId}/views", boardId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(third))
                 .andExpect(jsonPath("$[1].id").value(first))
                 .andExpect(jsonPath("$[1].filterRules[0].field").value("DUE_DATE"))
                 .andExpect(jsonPath("$[2].id").value(second));
-        mockMvc.perform(get("/views/{viewId}", other))
+        performAsOwner(mockMvc, get("/views/{viewId}", other))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.position").value(8));
     }
 
@@ -83,24 +83,24 @@ class BoardViewOrderIntegrationTest extends IntegrationTestBase {
                 "{\"viewIds\":[%d,null]}".formatted(first),
                 "{\"viewIds\":null}", "{}"
         }) {
-            expectProblem(mockMvc.perform(put("/boards/{boardId}/view-order", boardId)
+            expectProblem(performAsOwner(mockMvc, put("/boards/{boardId}/view-order", boardId)
                     .contentType(MediaType.APPLICATION_JSON).content(body)), HttpStatus.BAD_REQUEST);
         }
-        mockMvc.perform(get("/boards/{boardId}/views", boardId))
+        performAsOwner(mockMvc, get("/boards/{boardId}/views", boardId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(first)).andExpect(jsonPath("$[0].position").value(3))
                 .andExpect(jsonPath("$[1].id").value(second)).andExpect(jsonPath("$[1].position").value(7));
-        mockMvc.perform(get("/views/{viewId}", other))
+        performAsOwner(mockMvc, get("/views/{viewId}", other))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.position").value(5));
     }
 
     @Test
     void reorderViews_EmptyAndUnknownBoard() throws Exception {
         long boardId = createBoard("Empty", "");
-        mockMvc.perform(put("/boards/{boardId}/view-order", boardId)
+        performAsOwner(mockMvc, put("/boards/{boardId}/view-order", boardId)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"viewIds\":[]}"))
                 .andExpect(status().isOk()).andExpect(content().json("[]"));
-        expectProblem(mockMvc.perform(put("/boards/{boardId}/view-order", 0L)
+        expectProblem(performAsOwner(mockMvc, put("/boards/{boardId}/view-order", 0L)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"viewIds\":[]}")), HttpStatus.NOT_FOUND);
     }
 }

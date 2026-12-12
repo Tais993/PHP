@@ -6,7 +6,6 @@ import nl.tijsbeek.dto.request.CreateTaskRequest;
 import nl.tijsbeek.dto.response.BoardResponse;
 import nl.tijsbeek.entities.Board;
 import nl.tijsbeek.integration.fixtures.IntegrationTestBase;
-import nl.tijsbeek.interfaces.services.TokenIssuer;
 import nl.tijsbeek.testing.annotations.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,7 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "app.auth.signing-key=" + AuthControllerIntegrationTest.SIGNING_KEY)
+@SpringBootTest(properties = "app.auth.signing-key=" + IntegrationTestBase.SIGNING_KEY)
 @IntegrationTest
 @AutoConfigureMockMvc
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
@@ -40,25 +39,22 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
     private final MockMvc mockMvc;
     private final ObjectMapper objectMapper;
     private final JdbcTemplate jdbcTemplate;
-    private final TokenIssuer tokenIssuer;
 
     BoardControllerIntegrationTest(
             JdbcTemplate jdbcTemplate,
             MockMvc mockMvc,
-            ObjectMapper objectMapper,
-            TokenIssuer tokenIssuer
+            ObjectMapper objectMapper
     ) {
         super(jdbcTemplate);
         this.mockMvc = mockMvc;
         this.objectMapper = objectMapper;
         this.jdbcTemplate = jdbcTemplate;
-        this.tokenIssuer = tokenIssuer;
     }
 
     @Test
     public void getFakeBoard_ReturnsNotFound() throws Exception {
         // Act & Assert
-        expectProblem(mockMvc.perform(get("/boards/{id}", 0L)), HttpStatus.NOT_FOUND);
+        expectProblem(performAsOwner(mockMvc, get("/boards/{id}", 0L)), HttpStatus.NOT_FOUND);
     }
 
     @ParameterizedTest
@@ -67,7 +63,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
             throws Exception {
         long boardId = createBoard("Original title", "Original description");
 
-        mockMvc.perform(patch("/boards/{id}", boardId)
+        performAsOwner(mockMvc, patch("/boards/{id}", boardId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isOk())
@@ -75,7 +71,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.title").value(title))
                 .andExpect(jsonPath("$.description").value(description));
 
-        mockMvc.perform(get("/boards/{id}", boardId))
+        performAsOwner(mockMvc, get("/boards/{id}", boardId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value(title))
                 .andExpect(jsonPath("$.description").value(description));
@@ -102,13 +98,13 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
             throws Exception {
         long boardId = createBoard("Original title", "Original description");
 
-        expectProblem(mockMvc.perform(patch("/boards/{id}", boardId)
+        expectProblem(performAsOwner(mockMvc, patch("/boards/{id}", boardId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)), HttpStatus.BAD_REQUEST)
                 .andExpect(jsonPath("$.field").value(field))
                 .andExpect(jsonPath("$.detail").value(detail));
 
-        mockMvc.perform(get("/boards/{id}", boardId))
+        performAsOwner(mockMvc, get("/boards/{id}", boardId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Original title"))
                 .andExpect(jsonPath("$.description").value("Original description"));
@@ -134,7 +130,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
 
     @Test
     void updateBoard_UnknownId_ReturnsNotFound() throws Exception {
-        expectProblem(mockMvc.perform(patch("/boards/{id}", 0L)
+        expectProblem(performAsOwner(mockMvc, patch("/boards/{id}", 0L)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"title": "New title"}
@@ -194,27 +190,8 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM board", Long.class)).isEqualTo(1);
     }
 
-    @Test
-    void unassignedBoardAndItsChildrenArePublic() throws Exception {
-        long boardId = jdbcTemplate.queryForObject(
-                "INSERT INTO board (title, description) VALUES ('Legacy', '') RETURNING id", Long.class);
-        long statusId = createStatus(boardId, "To do", 0);
-        long taskId = createTask(boardId, "Legacy task", "", statusId);
-        long viewId = createView(boardId, "Legacy view", "BOARD", "STATUS", "TITLE", "ASC", 0);
-
-        mockMvc.perform(get("/boards")).andExpect(jsonPath("$[*].id", hasItem((int) boardId)));
-        mockMvc.perform(get("/tasks")).andExpect(jsonPath("$[*].id", hasItem((int) taskId)));
-        for (String path : new String[]{"/boards/" + boardId, "/tasks/" + taskId, "/board-status/" + statusId,
-                "/views/" + viewId}) {
-            mockMvc.perform(get(path)).andExpect(status().isOk());
-        }
-        mockMvc.perform(get("/views/{viewId}/tasks", viewId))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.groups[*].items[*].id", hasItem((int) taskId)));
-    }
-
     private MockHttpServletRequestBuilder createBoardRequest(long accountId) {
-        return post("/boards").header("Authorization", "Bearer " + tokenIssuer.issue(accountId).value());
+        return asAccount(post("/boards"), accountId);
     }
 
     @Test
@@ -244,10 +221,10 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
 
         long boardId = createdBoard.id();
 
-        mockMvc.perform(delete("/boards/{id}", boardId))
+        performAsOwner(mockMvc, delete("/boards/{id}", boardId))
                 .andExpect(status().isNoContent());
 
-        mockMvc.perform(get("/boards/{id}", boardId))
+        performAsOwner(mockMvc, get("/boards/{id}", boardId))
                 .andExpect(status().isNotFound());
     }
 
@@ -278,7 +255,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
 
         long boardId = createdBoard.id();
 
-        mockMvc.perform(get("/boards/{id}", boardId))
+        performAsOwner(mockMvc, get("/boards/{id}", boardId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(boardId))
                 .andExpect(jsonPath("$.title").value("BoardOne"))
@@ -316,7 +293,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isCreated());
 
         // Act & Assert
-        mockMvc.perform(get("/boards"))
+        performAsOwner(mockMvc, get("/boards"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$", hasSize(3)))
@@ -401,7 +378,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
 
 
         // Create first task
-        mockMvc.perform(
+        performAsOwner(mockMvc,
                         post("/tasks")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(requestTaskOne))
@@ -409,14 +386,14 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isCreated());
 
         // Create second task
-        mockMvc.perform(
+        performAsOwner(mockMvc,
                         post("/tasks")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(requestTaskTwo))
                 )
                 .andExpect(status().isCreated());
 
-        mockMvc.perform(get("/boards/{id}/tasks", boardOneId, boardTwoId))
+        performAsOwner(mockMvc, get("/boards/{id}/tasks", boardOneId, boardTwoId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$.length()").value(1))
@@ -441,7 +418,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
         long secondId = createView(1L, "Second view", 2);
 
         // Act & Assert
-        mockMvc.perform(get("/boards/{id}/views", 1L))
+        performAsOwner(mockMvc, get("/boards/{id}/views", 1L))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(3)))
                 .andExpect(jsonPath("$[*].id", contains((int) firstId, (int) secondId, (int) lastId)))

@@ -135,13 +135,20 @@ Set `AUTH_SIGNING_KEY` in the backend environment to enable registration and log
 
 `POST /api/auth/register` and `POST /api/auth/login` accept an email and password as JSON. Registration requires at least 8 characters, and both endpoints accept passwords up to 1024 characters. Both return the account ID and email with a signed, expiring Bearer access token. The JWT subject is the stable account ID.
 
-Board, task, status, and view requests require an `Authorization: Bearer <access-token>` header. An account can list and edit boards it owns or belongs to, along with their contents. Only the owner can delete a board. Missing and inaccessible board resources return `404`. The frontend sends the current bearer token on protected API requests. It keeps the session in memory and redirects to sign-in when the session is missing, expires, or receives a `401` from the protected API.
+Board, task, status, and view requests require an `Authorization: Bearer <access-token>` header. A Viewer can read board settings and contents. An Editor can also change settings, tasks, statuses, and views. Owners have Editor permissions and can delete the board or manage collaborators. Each board response includes the signed-in account’s `role`. Missing or inaccessible resources return `404`, and an operation outside a collaborator’s role returns `403`. The frontend sends the current bearer token on protected API requests. It keeps the session in memory and redirects to sign-in when the session is missing, expires, or receives a `401` from the protected API.
 
-`DELETE /api/auth/account` deletes the account identified by the bearer token and removes its board memberships. It returns `204` on success or `409` while the account still owns boards. Delete those boards before deleting the account.
+`DELETE /api/auth/account` deletes the account identified by the bearer token and removes its board memberships. It returns `204` on success or `409` while the account still owns boards. Transfer ownership or delete those boards before deleting the account.
 
-==== Board Ownership Migration
+==== Board Roles and Collaborators
 
-V11 leaves pre-existing boards unassigned, including the Inbox created on a fresh database. Unassigned boards and their contents are hidden unless the account has an explicit membership. The owner backfill is required to restore owner access to those boards. A newly created board belongs to the account authenticated by the create request.
+Open *Board settings* to see the collaborator roster. Owners can add registered accounts by email, assign roles, or remove collaborators. Boards can have multiple Owners. Removing or demoting the final Owner returns `409`.
+
+* `GET /api/boards/{boardId}/members` lists collaborators with their account ID, email, and role.
+* `POST /api/boards/{boardId}/members` adds a collaborator using `email` and `role`.
+* `PATCH /api/boards/{boardId}/members/{accountId}` sets the collaborator's `role`.
+* `DELETE /api/boards/{boardId}/members/{accountId}` removes the collaborator.
+
+Role values are `VIEWER`, `EDITOR`, and `OWNER`. V12 migrates known owners to Owner and other existing members to Editor. Boards with no known owner or member remain inaccessible. Board creation assigns Owner to the authenticated creator.
 
 ==== Frontend Environment Variables
 

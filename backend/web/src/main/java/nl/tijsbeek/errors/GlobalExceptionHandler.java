@@ -16,6 +16,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             TaskNotFoundException.class,
             BoardNotFoundException.class,
             BoardStatusNotFoundException.class,
+            BoardMembershipNotFoundException.class,
             BoardViewNotFoundException.class
     })
     public ProblemDetail handleNotFound(RuntimeException exception) {
@@ -39,7 +40,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return createProblem(HttpStatus.FORBIDDEN, exception.getMessage());
     }
 
-    @ExceptionHandler({DuplicateAccountEmailException.class, AccountOwnsBoardsException.class})
+    @ExceptionHandler({DuplicateAccountEmailException.class, AccountOwnsBoardsException.class,
+            BoardMembershipConflictException.class})
     public ProblemDetail handleConflict(RuntimeException exception) {
         return createProblem(HttpStatus.CONFLICT, exception.getMessage());
     }

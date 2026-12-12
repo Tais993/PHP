@@ -21,7 +21,11 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -48,7 +52,7 @@ class BoardAccessIntegrationTest extends IntegrationTestBase {
     @Test
     void rejectsAnonymousRequestsAcrossTheDataApiAndAllowsCorsPreflight() throws Exception {
         for (var request : List.of(get("/api/boards"), delete("/api/boards/1"),
-                get("/api/tasks"), post("/api/tasks"), get("/api/board-status/1"), get("/api/views/1/tasks"))) {
+                get("/api/boards/1/members"), get("/api/tasks"), post("/api/tasks"), get("/api/board-status/1"), get("/api/views/1/tasks"))) {
             expectProblem(mockMvc.perform(request.contextPath("/api")
                             .header(HttpHeaders.ORIGIN, "https://frontend.example")), HttpStatus.UNAUTHORIZED)
                     .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
@@ -199,12 +203,14 @@ class BoardAccessIntegrationTest extends IntegrationTestBase {
         long statusId = createStatus(boardId, "To do", 0);
         long taskId = createTask(boardId, "Task", "", statusId);
         long viewId = createView(boardId, "View", "BOARD", "STATUS", "TITLE", "ASC", 0);
-        jdbcTemplate.update("INSERT INTO board_access (board_id, account_id, role) VALUES (?, ?, 'VIEWER')",
-                boardId, viewer);
+        performAsOwner(mockMvc, json(post("/boards/{id}/members", boardId),
+                """
+                {"email":"VIEWER@example.com","role":"VIEWER"}
+                """)).andExpect(status().isCreated()).andExpect(jsonPath("$.accountId").value(viewer));
 
         mockMvc.perform(asAccount(get("/boards/{id}", boardId), viewer))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("VIEWER"));
-        for (var request : List.of(get("/boards/{id}/tasks", boardId),
+        for (var request : List.of(get("/boards/{id}/members", boardId), get("/boards/{id}/tasks", boardId),
                 get("/boards/{id}/status", boardId), get("/boards/{id}/views", boardId),
                 get("/tasks/{id}", taskId), get("/board-status/{id}", statusId),
                 get("/views/{id}", viewId), get("/views/{id}/tasks", viewId))) {
@@ -227,9 +233,93 @@ class BoardAccessIntegrationTest extends IntegrationTestBase {
                 json(post("/views/{id}/details", viewId), "{\"name\":\"Changed\"}"),
                 post("/views/{id}/duplicate", viewId).contentType(MediaType.TEXT_PLAIN).content("Copy"),
                 json(put("/views/{id}/filter-rules", viewId), "{\"filterRules\":[]}"),
-                json(put("/views/{id}/sorting", viewId), "{\"sortBy\":\"TITLE\",\"sortDirection\":\"DESC\"}"))) {
+                json(put("/views/{id}/sorting", viewId), "{\"sortBy\":\"TITLE\",\"sortDirection\":\"DESC\"}"),
+                delete("/boards/{id}/members/{memberId}", boardId, ownerAccountId()))) {
             expectProblem(mockMvc.perform(asAccount(request, viewer)), HttpStatus.FORBIDDEN);
         }
+    }
+
+    @Test
+    void ownersManageCollaboratorsAndCanTransferOwnership() throws Exception {
+        long editor = createAccount("editor@example.com");
+        long outsider = createAccount("outsider@example.com");
+        long boardId = createBoard("Shared", "");
+        String members = "/boards/{id}/members";
+        String member = members + "/{memberId}";
+        String editorRequest = """
+                {"email":"editor@example.com","role":"EDITOR"}
+                """;
+        String promote = """
+                {"role":"OWNER"}
+                """;
+        String demote = """
+                {"role":"VIEWER"}
+                """;
+
+        expectProblem(mockMvc.perform(asAccount(get(members, boardId), outsider)), HttpStatus.NOT_FOUND);
+        expectProblem(mockMvc.perform(asAccount(json(post(members, boardId), editorRequest), outsider)),
+                HttpStatus.NOT_FOUND);
+        expectProblem(performAsOwner(mockMvc, json(post(members, boardId),
+                """
+                {"email":"unknown@example.com","role":"VIEWER"}
+                """)), HttpStatus.NOT_FOUND);
+        expectProblem(performAsOwner(mockMvc, json(post(members, boardId),
+                """
+                {"email":"editor@example.com","role":1}
+                """)), HttpStatus.BAD_REQUEST);
+
+        performAsOwner(mockMvc, json(post(members, boardId), editorRequest))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.role").value("EDITOR"));
+        expectProblem(performAsOwner(mockMvc, json(post(members, boardId), editorRequest)), HttpStatus.CONFLICT);
+        mockMvc.perform(asAccount(get(members, boardId), editor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[*].role", contains("OWNER", "EDITOR")));
+        for (var request : List.of(json(post(members, boardId), editorRequest),
+                json(patch(member, boardId, editor), promote), delete(member, boardId, ownerAccountId()))) {
+            expectProblem(mockMvc.perform(asAccount(request, editor)), HttpStatus.FORBIDDEN);
+        }
+
+        expectProblem(performAsOwner(mockMvc, json(patch(member, boardId, outsider), promote)), HttpStatus.NOT_FOUND);
+        expectProblem(performAsOwner(mockMvc, delete(member, boardId, ownerAccountId())), HttpStatus.CONFLICT);
+        expectProblem(performAsOwner(mockMvc, json(patch(member, boardId, ownerAccountId()), demote)),
+                HttpStatus.CONFLICT);
+
+        performAsOwner(mockMvc, json(patch(member, boardId, editor), promote)).andExpect(status().isNoContent());
+        mockMvc.perform(asAccount(get(members, boardId), editor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[*].role", contains("OWNER", "OWNER")));
+
+        mockMvc.perform(asAccount(json(patch(member, boardId, ownerAccountId()), demote), editor))
+                .andExpect(status().isNoContent());
+        performAsOwner(mockMvc, get("/boards/{id}", boardId))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("VIEWER"));
+        mockMvc.perform(asAccount(delete(member, boardId, ownerAccountId()), editor)).andExpect(status().isNoContent());
+        expectProblem(performAsOwner(mockMvc, get(members, boardId)), HttpStatus.NOT_FOUND);
+        mockMvc.perform(asAccount(delete("/boards/{id}", boardId), editor)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void simultaneousOwnerDemotionsLeaveOneOwner() throws Exception {
+        long boardId = createBoard("Shared", "");
+        long otherOwner = createAccount("other-owner@example.com");
+        long owner = ownerAccountId();
+        performAsOwner(mockMvc, json(post("/boards/{id}/members", boardId), """
+                {"email":"other-owner@example.com","role":"OWNER"}
+                """)).andExpect(status().isCreated());
+
+        var start = new CyclicBarrier(2);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var results = List.of(owner, otherOwner).stream().map(accountId -> executor.submit(() -> {
+                start.await(5, TimeUnit.SECONDS);
+                var request = patch("/boards/{id}/members/{memberId}", boardId, accountId);
+                return mockMvc.perform(asAccount(json(request, "{\"role\":\"EDITOR\"}"), accountId))
+                        .andReturn().getResponse().getStatus();
+            })).toList();
+
+            assertThat(List.of(results.get(0).get(10, TimeUnit.SECONDS), results.get(1).get(10, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(204, 409);
+        }
+
+        performAsOwner(mockMvc, get("/boards/{id}/members", boardId))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[*].role", containsInAnyOrder("OWNER", "EDITOR")));
     }
 
     private void addMember(long boardId, long accountId) {

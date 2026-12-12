@@ -6,6 +6,7 @@ import nl.tijsbeek.entities.BoardMembershipJPA;
 import nl.tijsbeek.interfaces.repositories.BoardMembershipRepository;
 import nl.tijsbeek.mapper.BoardMembershipMapper;
 import nl.tijsbeek.repositories.jpa.BoardMembershipJpaRepository;
+import nl.tijsbeek.results.BoardCollaborator;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +37,11 @@ public class BoardMembershipRepositoryImpl implements BoardMembershipRepository 
                 .stream()
                 .map(BoardMembershipMapper::toDomain)
                 .toList();
+    }
+
+    @Override
+    public List<BoardCollaborator> findCollaborators(long boardId) {
+        return jpaRepository.findCollaborators(boardId);
     }
 
     @Override

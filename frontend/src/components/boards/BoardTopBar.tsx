@@ -10,7 +10,7 @@ import {useHorizontalReordering} from "../../hooks/useHorizontalReordering.ts";
 
 const viewDragType = 'application/x-board-view-id';
 
-export default function BoardTopBar() {
+export default function BoardTopBar({canEdit}: Readonly<{canEdit: boolean}>) {
     const boardsContext = useContext(BoardsContext);
     const boardViewsContext = useContext(BoardViewsContext);
     const tasksContext = useContext(TasksContext);
@@ -41,7 +41,7 @@ export default function BoardTopBar() {
         refreshBoardViews,
     } = boardViewsContext;
 
-    const canReorder = boardViews.length > 1 && !boardViewsLoading && !boardViewsError
+    const canReorder = canEdit && boardViews.length > 1 && !boardViewsLoading && !boardViewsError
         && !viewMutationStatus.pending && !viewMutationStatus.needsRefresh;
     const drag = useHorizontalReordering(boardViews.map(({id}) => id), viewDragType, reorderViews, !canReorder);
 
@@ -134,20 +134,20 @@ export default function BoardTopBar() {
                             >
                                 {boardView.name}
                             </Button>
-                            <ViewOptionsPopover
+                            {canEdit && <ViewOptionsPopover
                                 view={boardView}
                                 mutationStatus={viewMutationStatus}
                                 onSave={name => renameView(boardView.id, name)}
                                 onDuplicate={name => duplicateView(boardView.id, name)}
                                 onRefresh={refreshBoardViews}
-                            />
+                            />}
                         </Group>
                     ))}
                 </Group>
 
                 <Divider orientation="vertical" my="sm"/>
 
-                <AddViewButton/>
+                {canEdit && <AddViewButton/>}
             </Group>
 
             <Divider/>

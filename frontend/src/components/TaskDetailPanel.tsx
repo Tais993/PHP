@@ -19,6 +19,7 @@ import {TaskTextEditor, type TaskTextField} from './TaskTextEditor.tsx';
 
 type TaskDetailPanelProps = {
     boardId: number;
+    readOnly: boolean;
     taskId?: number;
     onClose: () => void;
 };
@@ -28,18 +29,18 @@ type TaskField = keyof TaskChanges;
 type TaskDraft = { value?: string };
 type TaskDrafts = Partial<Record<TaskTextField, TaskDraft>>;
 
-export default function TaskDetailPanel({ boardId, taskId, onClose }: Readonly<TaskDetailPanelProps>) {
+export default function TaskDetailPanel({ boardId, taskId, onClose, readOnly }: Readonly<TaskDetailPanelProps>) {
     return (
         <Drawer.Root opened={taskId !== undefined} onClose={onClose} position="right" size={800} padding="lg">
             <Drawer.Overlay />
             <Drawer.Content data-cy="task-details">
-                {taskId !== undefined && <TaskDetails key={taskId} boardId={boardId} taskId={taskId} />}
+                {taskId !== undefined && <TaskDetails key={taskId} boardId={boardId} taskId={taskId} readOnly={readOnly} />}
             </Drawer.Content>
         </Drawer.Root>
     );
 }
 
-function TaskDetails({ boardId, taskId }: Readonly<{ boardId: number; taskId: number }>) {
+function TaskDetails({ boardId, taskId, readOnly }: Readonly<{ boardId: number; taskId: number; readOnly: boolean }>) {
     const tasksContext = useContext(TasksContext);
     if (!tasksContext) {
         throw new Error('TaskDetails must be inside TasksProvider');
@@ -54,7 +55,7 @@ function TaskDetails({ boardId, taskId }: Readonly<{ boardId: number; taskId: nu
     const descriptionValue = drafts.description?.value ?? task?.description ?? '';
 
     async function saveField<Field extends TaskField>(field: Field, value: TaskChanges[Field]) {
-        if (savingField !== null) return;
+        if (readOnly || savingField !== null) return;
 
         setSavingField(field);
         setFieldErrors(current => ({ ...current, [field]: undefined }));
@@ -122,7 +123,7 @@ function TaskDetails({ boardId, taskId }: Readonly<{ boardId: number; taskId: nu
     return (
         <>
             <Drawer.Header style={{ alignItems: 'flex-start', gap: 'var(--mantine-spacing-sm)' }}>
-                {task && drafts.title !== undefined ? (
+                {task && !readOnly && drafts.title !== undefined ? (
                     <>
                         <VisuallyHidden><Drawer.Title>{task.title}</Drawer.Title></VisuallyHidden>
                         <TaskTextEditor
@@ -141,7 +142,7 @@ function TaskDetails({ boardId, taskId }: Readonly<{ boardId: number; taskId: nu
                         <Drawer.Title data-cy="task-detail-title" fz={32} fw={600} lh={1.2} style={{ overflowWrap: 'anywhere' }}>
                             {task?.title ?? 'Task details'}
                         </Drawer.Title>
-                        {task && (
+                        {task && !readOnly && (
                             <Button
                                 variant="subtle"
                                 size="compact-xs"
@@ -172,7 +173,7 @@ function TaskDetails({ boardId, taskId }: Readonly<{ boardId: number; taskId: nu
                                     h={drafts.description === undefined ? '11rem' : undefined}
                                     style={drafts.description === undefined ? { resize: 'vertical', overflow: 'auto' } : undefined}
                                 >
-                                    {drafts.description === undefined ? (
+                                    {(readOnly || drafts.description === undefined) ? (
                                         <Group justify="space-between" align="flex-start" wrap="nowrap" gap="sm">
                                             <Text
                                                 data-cy="task-detail-description"
@@ -181,7 +182,7 @@ function TaskDetails({ boardId, taskId }: Readonly<{ boardId: number; taskId: nu
                                             >
                                                 {task.description || 'No description provided.'}
                                             </Text>
-                                            <Button
+                                            {!readOnly && <Button
                                                 variant="subtle"
                                                 size="compact-xs"
                                                 aria-label="Edit description"
@@ -189,7 +190,7 @@ function TaskDetails({ boardId, taskId }: Readonly<{ boardId: number; taskId: nu
                                                 onClick={() => changeDraft('description', {})}
                                             >
                                                 Edit
-                                            </Button>
+                                            </Button>}
                                         </Group>
                                     ) : (
                                         <TaskTextEditor
@@ -219,7 +220,7 @@ function TaskDetails({ boardId, taskId }: Readonly<{ boardId: number; taskId: nu
                                                 void saveField('status', value === 'unassigned' ? null : Number(value));
                                             }}
                                             error={fieldErrors.status}
-                                            disabled={savingField !== null || !tasks}
+                                            disabled={readOnly || savingField !== null || !tasks}
                                             description={!tasks && (tasksLoading ? 'Loading statuses...' : 'Statuses unavailable.')}
                                         />
                                         <Stack gap="xs" align="flex-start">
@@ -231,9 +232,10 @@ function TaskDetails({ boardId, taskId }: Readonly<{ boardId: number; taskId: nu
                                                 onChange={event => changeDueDay(event.currentTarget.value)}
                                                 error={fieldErrors.dueDate}
                                                 disabled={savingField !== null}
+                                                readOnly={readOnly}
                                                 w="100%"
                                             />
-                                            {dueDay && (
+                                            {dueDay && !readOnly && (
                                                 <Button
                                                     variant="subtle"
                                                     size="compact-sm"

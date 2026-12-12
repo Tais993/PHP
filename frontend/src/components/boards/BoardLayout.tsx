@@ -45,6 +45,7 @@ export default function BoardLayout({ boardId, boardPath, taskId }: Readonly<Boa
     } = tasksContext;
     const { selectedView, settingsStatus, saveFilterRules, saveSorting, reloadViewSettings } = boardViewsContext;
     const board = boardsContext.boards.find(board => board.id === boardId);
+    const canEdit = board?.role === 'EDITOR' || board?.role === 'OWNER';
     const taskCount = tasks && Object.values(tasks.groups).reduce((count, group) => count + group.items.length, 0);
 
     const {
@@ -62,7 +63,7 @@ export default function BoardLayout({ boardId, boardPath, taskId }: Readonly<Boa
     });
 
     const statusIds = displayedGroups.flatMap(({id}) => id === null ? [] : [id]);
-    const canReorderStatuses = statusIds.length > 1 && !tasksLoading && !tasksError && !statusOrderPending;
+    const canReorderStatuses = canEdit && statusIds.length > 1 && !tasksLoading && !tasksError && !statusOrderPending;
     const statusDrag = useHorizontalReordering(statusIds, statusDragType, reorderStatuses, !canReorderStatuses);
 
     function openTask(id: number) {
@@ -80,7 +81,7 @@ export default function BoardLayout({ boardId, boardPath, taskId }: Readonly<Boa
     return (
         <>
             <header>
-                <BoardTopBar />
+                <BoardTopBar canEdit={canEdit}/>
             </header>
 
             <Box aria-label="Tasks" p="lg">
@@ -99,14 +100,14 @@ export default function BoardLayout({ boardId, boardPath, taskId }: Readonly<Boa
                                 Board settings
                             </Button>
                         )}
-                        <AddTaskButton
+                        {canEdit && <AddTaskButton
                             label="New task"
                             dataCy={{trigger: 'add-task', title: 'task-title', submit: 'create-task'}}
-                        />
+                        />}
                     </Group>
                 </Group>
 
-                {selectedView && (
+                {selectedView && canEdit && (
                     <BoardViewControls
                         key={selectedView.id}
                         settingsStatus={settingsStatus}
@@ -137,6 +138,7 @@ export default function BoardLayout({ boardId, boardPath, taskId }: Readonly<Boa
                             <BoardColumn
                                 key={group.id ?? 'unassigned'}
                                 group={group}
+                                canEdit={canEdit}
                                 canReorderStatuses={canReorderStatuses}
                                 statusDrag={statusDrag}
                                 draggedTaskId={draggedTaskId}
@@ -153,7 +155,7 @@ export default function BoardLayout({ boardId, boardPath, taskId }: Readonly<Boa
                 </ScrollArea>
             </Box>
 
-            <TaskDetailPanel boardId={boardId} taskId={taskId} onClose={closeTask} />
+            <TaskDetailPanel readOnly={!canEdit} boardId={boardId} taskId={taskId} onClose={closeTask} />
         </>
     );
 }

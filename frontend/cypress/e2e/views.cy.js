@@ -1,12 +1,4 @@
-import {
-    createBoardFixture,
-    createBoardView,
-    createTask,
-    getDefaultView,
-    getViewStatusIds,
-    replaceViewFilterRules,
-    setTaskDueDate,
-} from '../support/board-fixtures.js';
+import {createBoardFixture} from '../support/board-fixtures.js';
 
 const viewLinks = '[data-cy="view-link"]';
 const taskCard = '[data-cy="task-card"]';
@@ -94,11 +86,12 @@ function sortByNewestFirst() {
 
 describe('Views', {scrollBehavior: 'nearest'}, () => {
   const boardFixture = createBoardFixture('View test board');
+  const {createBoardView, createTask, getDefaultView, getViewStatusIds, replaceViewFilterRules, setTaskDueDate} = boardFixture;
   let boardId;
   let defaultViewId;
 
   function visitBoard() {
-    cy.visit(`/boards/${boardId}`);
+    boardFixture.visit(`/boards/${boardId}`);
   }
 
   beforeEach(() => {
@@ -122,7 +115,7 @@ describe('Views', {scrollBehavior: 'nearest'}, () => {
     addView('Release planning');
 
     expectViewOrder(['Default', 'Sprint backlog', 'Release planning']);
-    cy.reload();
+    boardFixture.reload();
     expectViewOrder(['Default', 'Sprint backlog', 'Release planning']);
   });
 
@@ -135,13 +128,13 @@ describe('Views', {scrollBehavior: 'nearest'}, () => {
     applyTitleFilter('deployment');
 
     expectTaskOrder(['Audit the deployment']);
-    cy.reload();
+    boardFixture.reload();
     expectTaskOrder(['Audit the deployment']);
 
     clearFilters();
 
     expectTaskOrder(['Audit the deployment', 'Review the proposal']);
-    cy.reload();
+    boardFixture.reload();
     expectTaskOrder(['Audit the deployment', 'Review the proposal']);
   });
 
@@ -155,7 +148,7 @@ describe('Views', {scrollBehavior: 'nearest'}, () => {
     sortByNewestFirst();
 
     expectTaskOrder(['Check the build', 'Write the release notes', 'Approve the release']);
-    cy.reload();
+    boardFixture.reload();
     expectNewestFirst();
     expectTaskOrder(['Check the build', 'Write the release notes', 'Approve the release']);
   });
@@ -172,7 +165,7 @@ describe('Views', {scrollBehavior: 'nearest'}, () => {
       expectTaskOrder(['Backend deployment']);
       openView(frontendViewId, 'Frontend work');
       expectTaskOrder(['Frontend deployment']);
-      cy.reload();
+      boardFixture.reload();
       cy.get('[data-cy="view-heading"]').should('have.text', 'Frontend work');
       expectTaskOrder(['Frontend deployment']);
       openView(defaultViewId, 'Default');
@@ -200,7 +193,7 @@ describe('Views', {scrollBehavior: 'nearest'}, () => {
 
     expectNewestFirst();
     expectTaskOrder(['Write the release notes', 'Approve the release']);
-    cy.reload();
+    boardFixture.reload();
     expectTaskOrder(['Write the release notes', 'Approve the release']);
     clearFilters();
     expectTaskOrder(['Review the proposal', 'Write the release notes', 'Approve the release']);
@@ -228,7 +221,7 @@ describe('Views', {scrollBehavior: 'nearest'}, () => {
       expectViewOrder(['Archive', 'Default', 'Backlog']);
       cy.location('pathname').should('eq', `/boards/${boardId}`);
       cy.get('@updateDetails.all').should('have.length', 0);
-      cy.reload();
+      boardFixture.reload();
       expectViewOrder(['Archive', 'Default', 'Backlog']);
       openView(backlogId, 'Backlog');
     });
@@ -315,7 +308,7 @@ describe('Views', {scrollBehavior: 'nearest'}, () => {
 
   it('renames a view while keeping its route', () => {
     const renamedView = 'Sprint';
-    cy.visit(`/boards/${boardId}/views/${defaultViewId}`);
+    boardFixture.visit(`/boards/${boardId}/views/${defaultViewId}`);
     cy.location('pathname').then(viewPath => {
       openViewOptions(defaultViewId);
       cy.get('[data-cy="edit-view-name"]').clear();
@@ -325,7 +318,7 @@ describe('Views', {scrollBehavior: 'nearest'}, () => {
       expectViewOrder([renamedView]);
       cy.get('[data-cy="view-heading"]').should('have.text', renamedView);
       cy.location('pathname').should('eq', viewPath);
-      cy.reload();
+      boardFixture.reload();
       cy.get('[data-cy="view-heading"]').should('have.text', renamedView);
       expectViewOrder([renamedView]);
     });
@@ -357,7 +350,7 @@ describe('Views', {scrollBehavior: 'nearest'}, () => {
       cy.get('[data-cy="apply-filters"]').click();
 
       expectTaskOrder(['Open task due this week']);
-      cy.reload();
+      boardFixture.reload();
       cy.get('[data-cy="open-filters"]').should('be.visible').and('have.text', 'Filter (2)');
       expectTaskOrder(['Open task due this week']);
     });

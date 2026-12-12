@@ -1,27 +1,37 @@
-import {deleteAccount, registerAccount} from './account-fixtures.js';
+import {deleteAccount, registerAccount, submitCredentials} from './account-fixtures.js';
 
-function apiUrl(path) {
-  return `${Cypress.expose('apiBaseUrl')}${path}`;
+function protectedRequest(accessToken, method, path, body) {
+  return cy.request({
+    method,
+    url: `${Cypress.expose('apiBaseUrl')}${path}`,
+    headers: {Authorization: `Bearer ${accessToken}`},
+    body,
+    log: false,
+  });
 }
 
 export function createBoardFixture(titlePrefix) {
+  const password = 'a Cypress test password';
+  let email;
   let boardId;
   let ownerToken;
 
+  function request(method, path, body) {
+    return protectedRequest(ownerToken, method, path, body);
+  }
+
   function create() {
-    return registerAccount(`board-owner-${globalThis.crypto.randomUUID()}@example.com`, 'a Cypress test password')
-      .then(({accessToken}) => {
-        ownerToken = accessToken;
-        return cy.request({
-          method: 'POST',
-          url: apiUrl('/boards'),
-          headers: {Authorization: `Bearer ${ownerToken}`},
-          body: {title: `${titlePrefix} ${globalThis.crypto.randomUUID()}`, description: ''},
-        }).its('body');
-      }).then(board => {
-        boardId = board.id;
-        return board;
-      });
+    email = `board-owner-${globalThis.crypto.randomUUID()}@example.com`;
+    return registerAccount(email, password).then(({accessToken}) => {
+      ownerToken = accessToken;
+      return request('POST', '/boards', {
+        title: `${titlePrefix} ${globalThis.crypto.randomUUID()}`,
+        description: '',
+      }).its('body');
+    }).then(board => {
+      boardId = board.id;
+      return board;
+    });
   }
 
   function remove() {
@@ -31,58 +41,74 @@ export function createBoardFixture(titlePrefix) {
     });
   }
 
-  return {create, remove};
-}
+  function signIn() {
+    cy.location('pathname').should('eq', '/login');
+    return submitCredentials(email, password);
+  }
 
-export function getDefaultView(boardId) {
-  return cy.request(apiUrl(`/boards/${boardId}/views`)).its('body').then(views => {
-    const view = views.find(({name}) => name === 'Default');
-    expect(view, 'default board view').to.exist;
-    return view;
-  });
-}
+  function visit(path) {
+    cy.visit(path);
+    signIn();
+    return cy.location('pathname').should('eq', path);
+  }
 
-export function createBoardView(boardId, {name, position}) {
-  return cy.request('POST', apiUrl('/views'), {
-    boardId,
-    name,
-    type: 'BOARD',
-    groupBy: 'STATUS',
-    sortBy: 'CREATED_AT',
-    sortDirection: 'DESC',
-    position,
-  }).its('body');
-}
+  function reload() {
+    return cy.location('pathname').then(path => {
+      cy.reload();
+      signIn();
+      return cy.location('pathname').should('eq', path);
+    });
+  }
 
-export function createTask(boardId, title, {description = '', statusId = null} = {}) {
-  return cy.request('POST', apiUrl('/tasks'), {
-    boardId,
-    title,
-    description,
-    statusId,
-  }).its('body');
-}
+  function getDefaultView(id) {
+    return request('GET', `/boards/${id}/views`).its('body').then(views => {
+      const view = views.find(({name}) => name === 'Default');
+      expect(view, 'default board view').not.to.equal(undefined);
+      return view;
+    });
+  }
 
-export function getViewStatusIds(viewId) {
-  return cy.request(apiUrl(`/views/${viewId}/tasks`)).its('body.groups').then(groups => {
-    return Object.fromEntries(Object.values(groups)
-      .filter(({id}) => id !== null)
-      .map(({name, id}) => [name, id]));
-  });
-}
+  function createBoardView(id, {name, position}) {
+    return request('POST', '/views', {
+      boardId: id,
+      name,
+      type: 'BOARD',
+      groupBy: 'STATUS',
+      sortBy: 'CREATED_AT',
+      sortDirection: 'DESC',
+      position,
+    }).its('body');
+  }
 
-export function replaceViewFilterRules(viewId, filterRules) {
-  return cy.request('PUT', apiUrl(`/views/${viewId}/filter-rules`), {filterRules});
-}
+  function createTask(id, title, {description = '', statusId = null} = {}) {
+    return request('POST', '/tasks', {boardId: id, title, description, statusId}).its('body');
+  }
 
-export function setTaskDueDate(taskId, dueDate) {
-  return cy.request('PATCH', apiUrl(`/tasks/${taskId}`), {dueDate});
+  function getViewStatusIds(viewId) {
+    return request('GET', `/views/${viewId}/tasks`).its('body.groups').then(groups =>
+      Object.fromEntries(Object.values(groups)
+        .filter(({id}) => id !== null)
+        .map(({name, id}) => [name, id])));
+  }
+
+  function replaceViewFilterRules(viewId, filterRules) {
+    return request('PUT', `/views/${viewId}/filter-rules`, {filterRules});
+  }
+
+  function setTaskDueDate(taskId, dueDate) {
+    return request('PATCH', `/tasks/${taskId}`, {dueDate});
+  }
+
+  return {
+    create, remove, request, visit, reload, signIn, getDefaultView,
+    createBoardView, createTask, getViewStatusIds, replaceViewFilterRules, setTaskDueDate,
+  };
 }
 
 export function deleteBoardAndOwner(boardId, ownerToken) {
   return cy.then(() => {
     if (boardId !== undefined) {
-      return cy.request('DELETE', apiUrl(`/boards/${boardId}`)).its('status').should('eq', 204);
+      return protectedRequest(ownerToken, 'DELETE', `/boards/${boardId}`).its('status').should('eq', 204);
     }
   }).then(() => {
     if (ownerToken !== undefined) {

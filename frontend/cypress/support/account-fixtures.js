@@ -25,3 +25,9 @@ export function deleteAccount(accessToken) {
     log: false,
   }).its('status').should('eq', 204);
 }
+
+export function submitCredentials(email, password) {
+  cy.get('[data-cy="auth-email"]').should('be.enabled').type(email);
+  cy.get('[data-cy="auth-password"]').should('be.enabled').type(password, {log: false});
+  return cy.get('[data-cy="auth-submit"]').should('be.enabled').click();
+}

@@ -1,18 +1,15 @@
-import {deleteAccount, observeRegistration, registerAccount} from '../support/account-fixtures.js';
+import {deleteAccount, observeRegistration, registerAccount, submitCredentials} from '../support/account-fixtures.js';
 import {createBoardFixture} from '../support/board-fixtures.js';
 
 describe('Account authentication', () => {
   const password = 'a Cypress test password';
   const boardFixture = createBoardFixture('Auth test board');
   const accountTokens = [];
+  let board;
 
-  function submitCredentials(email, submittedPassword) {
-    cy.get('[data-cy="auth-email"]').should('be.enabled').type(email);
-    cy.get('[data-cy="auth-password"]').should('be.enabled').type(submittedPassword, { log: false });
-    cy.get('[data-cy="auth-submit"]').should('be.enabled').click();
-  }
-
-  before(boardFixture.create);
+  before(() => boardFixture.create().then(created => {
+    board = created;
+  }));
   after(boardFixture.remove);
 
   afterEach(() => {
@@ -23,49 +20,73 @@ describe('Account authentication', () => {
     accountTokens.push(accessToken);
   }
 
-  function expectAnonymousBoardRequests(successfulRequests) {
-    cy.get('@boards.all').should((interceptions) => {
-      for (const { request } of interceptions) {
-        expect(request.headers).not.to.have.property('authorization');
-      }
-      const completed = interceptions.filter(({ response }) => response?.statusCode === 200);
-      expect(completed.length).to.be.at.least(successfulRequests);
-    });
-    cy.location('pathname').should('match', /^\/boards\/\d+$/);
-  }
-
-  it('registers, reloads, signs in again, and signs out while boards stay public', () => {
+  it('gates board routes and shows a missing board after signing in without access', () => {
     const email = `account-${globalThis.crypto.randomUUID()}@example.com`;
-    cy.intercept({ method: 'GET', pathname: '/api/boards' }).as('boards');
+    const path = `/boards/${board.id}`;
+    cy.intercept('GET', '**/api/boards').as('boards');
+    cy.intercept('GET', `**/api/boards/${board.id}/views`).as('privateViews');
     observeRegistration(trackAccount).as('register');
-    cy.intercept({ method: 'POST', pathname: '/api/auth/login' }).as('login');
 
-    cy.visit('/');
-    expectAnonymousBoardRequests(1);
-
-    cy.get('[data-cy="create-account"]').click();
+    cy.visit(path);
+    cy.location('pathname').should('eq', '/login');
+    cy.get('@boards.all').should('have.length', 0);
+    cy.get('[data-cy="auth-switch-mode"]').click();
     cy.location('pathname').should('eq', '/register');
     submitCredentials(email, password);
-    cy.wait('@register').its('response.statusCode').should('eq', 201);
-    expectAnonymousBoardRequests(2);
-    cy.get('[data-cy="account-email"]').should('have.text', email);
+    cy.wait('@register').then(({request, response}) => {
+      expect(request.headers).not.to.have.property('authorization');
+      expect(response.statusCode).to.equal(201);
+    });
+    cy.get('@boards.all').should(interceptions => {
+      const completed = interceptions.find(({response}) => response?.statusCode === 200);
+      expect(completed?.request.headers.authorization).to.equal(`Bearer ${accountTokens[0]}`);
+      expect(completed?.response.body).to.deep.equal([]);
+    });
+    cy.location('pathname').should('eq', path);
+    cy.contains('[role="alert"]', 'Board not found.').should('be.visible');
+    cy.get('@privateViews.all').should('have.length', 0);
+  });
 
-    cy.reload();
-    expectAnonymousBoardRequests(3);
-    cy.get('[data-cy="sign-in"]').click();
-    cy.location('pathname').should('eq', '/login');
-    submitCredentials(email, password);
-    cy.wait('@login').its('response.statusCode').should('eq', 200);
-    expectAnonymousBoardRequests(4);
-    cy.get('[data-cy="account-email"]').should('have.text', email);
+  it('restores a deep link after signing in again and goes to login on sign-out', () => {
+    const path = `/boards/${board.id}/settings`;
+    boardFixture.visit(path);
+    cy.get('[data-cy="board-settings-title"]').should('have.value', board.title);
+    boardFixture.reload();
+    cy.get('[data-cy="board-settings-title"]').should('have.value', board.title);
 
-    cy.get('[data-cy="board-settings-link"]').click();
-    cy.location('pathname').should('match', /^\/boards\/\d+\/settings$/);
     cy.get('[data-cy="sign-out"]').click();
+    cy.location('pathname').should('eq', '/login');
+    cy.get('[data-cy="board-settings-title"]').should('not.exist');
+  });
+
+  it('redirects to login when a protected API request rejects the token', () => {
+    const path = `/boards/${board.id}`;
+    cy.intercept('POST', '**/api/auth/login', request => {
+      request.continue(response => {
+        expect(response.statusCode).to.equal(200);
+        response.body.accessToken = 'invalid-token';
+      });
+    });
+    cy.intercept('GET', '**/api/boards').as('rejectedBoards');
+
+    cy.visit(path);
+    boardFixture.signIn();
+    cy.get('@rejectedBoards.all').should(interceptions => {
+      const rejected = interceptions.find(({response}) => response?.statusCode === 401);
+      expect(rejected?.request.headers.authorization).to.equal('Bearer invalid-token');
+    });
+    cy.location('pathname').should('eq', '/login');
     cy.get('[data-cy="account-email"]').should('not.exist');
-    cy.get('[data-cy="sign-in"]').should('be.visible');
-    cy.location('pathname').should('match', /^\/boards\/\d+\/settings$/);
-    cy.get('[data-cy="add-board"]').should('be.enabled');
+  });
+
+  it('redirects to login when the session expires without another request', () => {
+    cy.clock(Date.now(), ['Date', 'setTimeout', 'clearTimeout']);
+    cy.intercept('POST', '**/api/auth/login').as('login');
+    boardFixture.visit(`/boards/${board.id}`);
+    cy.wait('@login').its('response.body.expiresInSeconds').then(seconds => {
+      cy.tick(seconds * 1000);
+    });
+    cy.location('pathname').should('eq', '/login');
   });
 
   it('shows registration validation and duplicate email errors', () => {
@@ -85,25 +106,22 @@ describe('Account authentication', () => {
     cy.location('pathname').should('eq', '/register');
   });
 
-  it('shows the invalid credentials error and can return to the board', () => {
-    cy.intercept({ method: 'POST', pathname: '/api/auth/login' }).as('login');
+  it('shows invalid credentials on the login form', () => {
+    cy.intercept({method: 'POST', pathname: '/api/auth/login'}).as('login');
     cy.visit('/login');
     submitCredentials(`unknown-${globalThis.crypto.randomUUID()}@example.com`, password);
     cy.wait('@login').its('response.statusCode').should('eq', 401);
     cy.get('[data-cy="auth-request-error"]').should('contain.text', 'Invalid email or password');
     cy.location('pathname').should('eq', '/login');
-    cy.get('[data-cy="auth-back-to-board"]').click();
-    cy.location('pathname').should('match', /^\/boards\/\d+$/);
   });
 
-  it('keeps board actions and account links accessible on a narrow screen', () => {
+  it('keeps board actions and sign-out accessible on a narrow screen', () => {
     cy.viewport(320, 640);
-    cy.visit('/');
+    boardFixture.visit(`/boards/${board.id}`);
     cy.get('[data-cy="add-board"]').should('be.enabled').then(($button) => {
       expect($button[0].getBoundingClientRect().right).to.be.at.most(320);
     });
-    cy.get('[data-cy="account-menu"]').click();
-    cy.get('[data-cy="account-menu-sign-in"]').click();
+    cy.get('[data-cy="sign-out"]').click();
     cy.location('pathname').should('eq', '/login');
   });
 });

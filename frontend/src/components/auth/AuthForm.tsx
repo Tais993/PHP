@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import type {SubmitEvent} from 'react';
 import {Alert, Anchor, Button, Container, Paper, PasswordInput, Stack, TextInput, Title} from '@mantine/core';
-import {Link, useNavigate} from 'react-router';
+import {Link, useLocation, useNavigate} from 'react-router';
 import {login, register} from '../../api/auth.ts';
 import type {AuthCredentials} from '../../api/auth.ts';
 import {ApiResponseError} from '../../api/request.ts';
@@ -10,8 +10,12 @@ import {validateCredentials} from './validateCredentials.ts';
 
 export default function AuthForm({registering}: {registering: boolean}) {
     const title = registering ? 'Create account' : 'Sign in';
-    const {setSession} = useAuth();
+    const {session: currentSession, setSession} = useAuth();
     const navigate = useNavigate();
+    const {state} = useLocation();
+    const returnTo = typeof state?.returnTo === 'string' && /^\/(?![\\/])/.test(state.returnTo)
+        ? state.returnTo
+        : '/';
     const [errors, setErrors] = useState<ReturnType<typeof validateCredentials>>({});
     const [requestError, setRequestError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
@@ -45,7 +49,7 @@ export default function AuthForm({registering}: {registering: boolean}) {
             const session = await authenticate(credentials, controller.signal);
             if (!controller.signal.aborted) {
                 setSession(session);
-                void navigate('/', {replace: true});
+                void navigate(returnTo, {replace: true});
             }
         } catch (error) {
             if (!controller.signal.aborted) {
@@ -86,10 +90,12 @@ export default function AuthForm({registering}: {registering: boolean}) {
                             data-cy="auth-password"
                         />
                         <Button type="submit" loading={submitting} data-cy="auth-submit">{title}</Button>
-                        <Anchor component={Link} to={registering ? '/login' : '/register'} data-cy="auth-switch-mode">
+                        <Anchor component={Link} to={registering ? '/login' : '/register'} state={{returnTo}} data-cy="auth-switch-mode">
                             {registering ? 'Sign in' : 'Create account'}
                         </Anchor>
-                        <Anchor component={Link} to="/" data-cy="auth-back-to-board">Back to board</Anchor>
+                        {currentSession && (
+                            <Anchor component={Link} to={returnTo} data-cy="auth-back-to-board">Back to board</Anchor>
+                        )}
                     </Stack>
                 </form>
             </Paper>

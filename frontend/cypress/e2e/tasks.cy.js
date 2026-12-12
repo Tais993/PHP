@@ -1,11 +1,4 @@
-import {
-  createBoardFixture,
-  createBoardView,
-  createTask,
-  getDefaultView,
-  getViewStatusIds,
-  replaceViewFilterRules,
-} from '../support/board-fixtures.js';
+import {createBoardFixture} from '../support/board-fixtures.js';
 
 function addTaskThroughForm(title) {
   cy.get('[data-cy="add-task"]').should('be.enabled').click();
@@ -46,6 +39,7 @@ function closeTaskDetails() {
 
 describe('Tasks', () => {
   const boardFixture = createBoardFixture('Task test board');
+  const {createBoardView, createTask, getDefaultView, getViewStatusIds, replaceViewFilterRules} = boardFixture;
   let boardId;
   let viewId;
   let viewPath;
@@ -65,7 +59,7 @@ describe('Tasks', () => {
 
   it('creates two tasks in a view', () => {
     cy.intercept('POST', '**/tasks').as('createTask');
-    cy.visit(viewPath);
+    boardFixture.visit(viewPath);
 
     addTaskThroughForm('Plan the sprint');
     addTaskThroughForm('Review the backlog');
@@ -83,7 +77,7 @@ describe('Tasks', () => {
       taskId = id;
     });
     createTask(boardId, otherTitle).then(({id: otherTaskId}) => {
-      cy.visit(viewPath);
+      boardFixture.visit(viewPath);
 
       cy.get(taskCard(taskId)).click();
       cy.get('[data-cy="edit-task-title"]').click();
@@ -92,7 +86,7 @@ describe('Tasks', () => {
       cy.get('[data-cy="save-task-title"]').click();
       cy.get('[data-cy="task-detail-title"]').should('have.text', updatedTitle);
 
-      cy.reload();
+      boardFixture.reload();
       cy.get('[data-cy="task-detail-title"]').should('have.text', updatedTitle);
       cy.get('[data-cy="close-task-details"]').click();
       cy.get(taskCard(taskId)).find('[data-cy="task-card-title"]').should('be.visible').and('have.text', updatedTitle);
@@ -107,7 +101,7 @@ describe('Tasks', () => {
     const updatedDescription = 'Include the remaining work and open questions.';
 
     createTask(boardId, title, {description: originalDescription}).then(({id: taskId}) => {
-      cy.visit(viewPath);
+      boardFixture.visit(viewPath);
       cy.get(taskCard(taskId)).click();
 
       cy.get('[data-cy="task-detail-description"]').should('be.visible').and('have.text', originalDescription);
@@ -117,14 +111,14 @@ describe('Tasks', () => {
       cy.get('[data-cy="save-task-description"]').click();
       cy.get('[data-cy="task-detail-description"]').should('be.visible').and('have.text', updatedDescription);
 
-      cy.reload();
+      boardFixture.reload();
       cy.get('[data-cy="task-detail-description"]').should('be.visible').and('have.text', updatedDescription);
       cy.get('[data-cy="edit-task-description"]').click();
       cy.get('[data-cy="edit-task-description-input"]').clear();
       cy.get('[data-cy="save-task-description"]').click();
       cy.get('[data-cy="task-detail-description"]').should('be.visible').and('have.text', 'No description provided.');
 
-      cy.reload();
+      boardFixture.reload();
       cy.get('[data-cy="task-detail-description"]').should('be.visible').and('have.text', 'No description provided.');
       closeTaskDetails();
       cy.get(taskCard(taskId)).should('contain.text', 'No description provided.');
@@ -137,22 +131,22 @@ describe('Tasks', () => {
     const revisedDate = '2027-06-15';
 
     createTask(boardId, title).then(({id: taskId}) => {
-      cy.visit(viewPath);
+      boardFixture.visit(viewPath);
       cy.get(taskCard(taskId)).click();
 
       dueDateInput().should('have.value', '').type(firstDate);
       cy.get('[data-cy="clear-task-due-date"]').should('be.enabled');
-      cy.reload();
+      boardFixture.reload();
       dueDateInput().should('have.value', firstDate);
 
       dueDateInput().type(revisedDate);
       dueDateInput().should('have.value', revisedDate).and('be.enabled');
-      cy.reload();
+      boardFixture.reload();
       dueDateInput().should('have.value', revisedDate);
 
       cy.get('[data-cy="clear-task-due-date"]').click();
       dueDateInput().should('have.value', '').and('be.enabled');
-      cy.reload();
+      boardFixture.reload();
       dueDateInput().should('have.value', '');
       cy.get('[data-cy="clear-task-due-date"]').should('not.exist');
       closeTaskDetails();
@@ -193,7 +187,7 @@ describe('Tasks', () => {
     it('creates a task in the selected column', () => {
       const title = 'Verify the deployment';
 
-      cy.visit(viewPath);
+      boardFixture.visit(viewPath);
       cy.intercept('POST', '**/tasks').as('createTask');
       column(statusIds.Done).find('[data-cy="add-column-task"]').click();
       cy.get('[data-cy="task-title"]').type(title);
@@ -203,7 +197,7 @@ describe('Tasks', () => {
         const {id} = response.body;
         column(statusIds.Done).find(taskCard(id)).find('[data-cy="task-card-title"]')
           .should('be.visible').and('have.text', title);
-        cy.reload();
+        boardFixture.reload();
         column(statusIds.Done).find(taskCard(id)).should('be.visible');
       });
     });
@@ -212,7 +206,7 @@ describe('Tasks', () => {
       const title = 'Review the pull request';
 
       createTask(boardId, title, {statusId: statusIds['To Do']}).then(({id: taskId}) => {
-        cy.visit(viewPath);
+        boardFixture.visit(viewPath);
 
         cy.window().then(win => {
           const dragEvent = {eventConstructor: 'DragEvent', dataTransfer: new win.DataTransfer()};
@@ -225,7 +219,7 @@ describe('Tasks', () => {
 
         column(statusIds.Done).find(taskCard(taskId)).should('contain.text', 'Done');
         column(statusIds['To Do']).find(taskCard(taskId)).should('not.exist');
-        cy.reload();
+        boardFixture.reload();
         column(statusIds.Done).find(taskCard(taskId)).should('be.visible');
         column(statusIds['To Do']).find(taskCard(taskId)).should('not.exist');
       });
@@ -242,7 +236,7 @@ describe('Tasks', () => {
       createBoardView(boardId, {name: 'Sprint', position: 1}).then(({id: sprintId}) => {
         cy.intercept('PUT', '**/status-order').as('reorderStatuses');
         cy.intercept('PATCH', '**/tasks/*').as('moveTask');
-        cy.visit(viewPath);
+        boardFixture.visit(viewPath);
         expectColumnOrder(['Backlog', 'To Do', 'In Progress', 'Done', 'Unassigned']);
         column('unassigned').find(columnHeader).should('have.attr', 'draggable', 'false');
 
@@ -256,7 +250,7 @@ describe('Tasks', () => {
         column(statusIds.Done).find(taskCard(taskId)).should('be.visible');
         cy.get('@moveTask.all').should('have.length', 0);
 
-        cy.reload();
+        boardFixture.reload();
         expectColumnOrder(orderedColumns);
         cy.get(`[data-cy="view-tab"][data-view-id="${sprintId}"]`).find('[data-cy="view-link"]').click();
         expectColumnOrder(orderedColumns);
@@ -270,7 +264,7 @@ describe('Tasks', () => {
         statusCode: 400,
         body: {detail: 'The status list changed.'},
       }).as('rejectStatusOrder');
-      cy.visit(viewPath);
+      boardFixture.visit(viewPath);
 
       dragStatus(statusIds.Done, statusIds.Backlog);
       cy.wait('@rejectStatusOrder');
@@ -290,7 +284,7 @@ describe('Tasks', () => {
         cy.intercept('PUT', '**/status-order', () => new Cypress.Promise(resolve => {
           releaseSave = resolve;
         })).as('reorderStatuses');
-        cy.visit(viewPath);
+        boardFixture.visit(viewPath);
 
         dragStatus(statusIds.Backlog, statusIds.Done, 'after');
 
@@ -324,7 +318,7 @@ describe('Tasks', () => {
       });
       createTask(boardId, remainingTitle, {statusId: statusIds['To Do']}).then(({id: remainingTaskId}) => {
         replaceViewFilterRules(viewId, [{field: 'STATUS', operator: 'IN', values: [String(statusIds['To Do'])]}]);
-        cy.visit(viewPath);
+        boardFixture.visit(viewPath);
 
         column(statusIds['To Do']).find(taskCard(taskId)).click();
         statusSelect().select(String(statusIds.Done));
@@ -333,7 +327,7 @@ describe('Tasks', () => {
         cy.get(taskCard(remainingTaskId)).should('be.visible');
         cy.get(taskCard(taskId)).should('not.exist');
 
-        cy.reload();
+        boardFixture.reload();
         cy.get(taskCard(remainingTaskId)).should('be.visible');
         cy.get(taskCard(taskId)).should('not.exist');
       });
@@ -343,7 +337,7 @@ describe('Tasks', () => {
       const title = 'Prepare the release checklist';
 
       createTask(boardId, title, {statusId: statusIds['To Do']}).then(({id: taskId}) => {
-        cy.visit(viewPath);
+        boardFixture.visit(viewPath);
         column(statusIds['To Do']).find(taskCard(taskId)).click();
 
         statusSelect().should('have.value', String(statusIds['To Do'])).select(String(statusIds.Done));
@@ -351,14 +345,14 @@ describe('Tasks', () => {
         closeTaskDetails();
         column(statusIds.Done).find(taskCard(taskId)).should('be.visible');
 
-        cy.reload();
+        boardFixture.reload();
         column(statusIds.Done).find(taskCard(taskId)).click();
         statusSelect().should('have.value', String(statusIds.Done)).select('unassigned');
         statusSelect().should('have.value', 'unassigned').and('be.enabled');
         closeTaskDetails();
         column('unassigned').find(taskCard(taskId)).should('be.visible');
 
-        cy.reload();
+        boardFixture.reload();
         column('unassigned').find(taskCard(taskId)).should('be.visible');
       });
     });

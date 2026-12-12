@@ -1,6 +1,7 @@
 import {type SubmitEvent, useContext, useState} from 'react';
 import {Alert, Button, Container, Group, Paper, Stack, Text, Textarea, TextInput, Title} from '@mantine/core';
 import {Link, useParams} from 'react-router';
+import BoardCollaboratorSettings from './components/boards/BoardCollaboratorSettings.tsx';
 import BoardStatusSettings from './components/boards/BoardStatusSettings.tsx';
 import type {BoardData} from './components/types/BoardData.ts';
 import {type BoardChanges, BoardsContext} from './providers/BoardsContext.ts';
@@ -98,7 +99,7 @@ export default function BoardSettingsPage() {
 
     const id = Number(boardId);
     const validId = boardId !== undefined && /^[1-9]\d*$/.test(boardId) && Number.isSafeInteger(id);
-    const {boards, loading, error, updateBoard} = context;
+    const {boards, loading, error, updateBoard, loadMembers, changeMember} = context;
     const board = validId ? boards.find(board => board.id === id) : undefined;
     const canEdit = board?.role === 'EDITOR' || board?.role === 'OWNER';
 
@@ -126,6 +127,7 @@ export default function BoardSettingsPage() {
                             </Paper>
                         ) : <BoardSettingsForm board={board} onSave={changes => updateBoard(board.id, changes)}/>}
                         <BoardStatusSettings boardId={board.id} readOnly={!canEdit}/>
+                        <BoardCollaboratorSettings boardId={board.id} loadMembers={loadMembers} changeMember={changeMember}/>
                     </Stack>
                 )}
             </Stack>

@@ -3,14 +3,13 @@ package nl.tijsbeek.config;
 import nl.tijsbeek.interfaces.repositories.AccountRepository;
 import nl.tijsbeek.security.JwtSigningKey;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.stereotype.Component;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 
@@ -49,7 +48,7 @@ public class BearerAuthentication {
         }
     }
 
-    private static ResponseStatusException unauthorized() {
-        return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "A valid bearer access token is required");
+    private static BadCredentialsException unauthorized() {
+        return new BadCredentialsException(SecurityConfig.UNAUTHORIZED_DETAIL);
     }
 }

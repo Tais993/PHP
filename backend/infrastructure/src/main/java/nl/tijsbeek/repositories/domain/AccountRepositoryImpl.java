@@ -4,6 +4,7 @@ import nl.tijsbeek.entities.Account;
 import nl.tijsbeek.exceptions.AccountOwnsBoardsException;
 import nl.tijsbeek.exceptions.DuplicateAccountEmailException;
 import nl.tijsbeek.interfaces.repositories.AccountRepository;
+import nl.tijsbeek.interfaces.services.PasswordHasher;
 import nl.tijsbeek.mapper.AccountMapper;
 import nl.tijsbeek.repositories.jpa.AccountJpaRepository;
 import org.hibernate.exception.ConstraintViolationException;
@@ -20,8 +21,13 @@ public class AccountRepositoryImpl implements AccountRepository {
 
     private final AccountJpaRepository jpaRepository;
 
-    public AccountRepositoryImpl(AccountJpaRepository jpaRepository) {
+    private final PasswordHasher passwordHasher;
+    private final String missingAccountHash;
+
+    public AccountRepositoryImpl(AccountJpaRepository jpaRepository, PasswordHasher passwordHasher) {
         this.jpaRepository = jpaRepository;
+        this.passwordHasher = passwordHasher;
+        this.missingAccountHash = passwordHasher.encode("missing-account");
     }
 
     @Override
@@ -34,6 +40,15 @@ public class AccountRepositoryImpl implements AccountRepository {
     public Optional<Account> findByEmail(String email) {
         return jpaRepository.findByEmail(Account.normalizeEmail(email))
                 .map(AccountMapper::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Account> findByCredentials(String email, String password) {
+        Optional<Account> account = findByEmail(email);
+        // Perform the same password hashing work for an unknown email.
+        String passwordHash = account.map(Account::getPasswordHash).orElse(missingAccountHash);
+        return passwordHasher.matches(password, passwordHash) ? account : Optional.empty();
     }
 
     @Override

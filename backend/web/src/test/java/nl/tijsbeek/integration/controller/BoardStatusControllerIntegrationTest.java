@@ -21,7 +21,7 @@ import java.util.List;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.auth.signing-key=" + IntegrationTestBase.SIGNING_KEY)
 @IntegrationTest
 @AutoConfigureMockMvc
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
@@ -41,7 +41,7 @@ class BoardStatusControllerIntegrationTest extends IntegrationTestBase {
         long boardId = createBoard("Project", "");
         CreateStatusRequest request = new CreateStatusRequest(boardId, "In progress", 2);
 
-        MvcResult result = mockMvc.perform(post("/board-status")
+        MvcResult result = performAsOwner(mockMvc, post("/board-status")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -57,7 +57,7 @@ class BoardStatusControllerIntegrationTest extends IntegrationTestBase {
 
     @Test
     void getStatus_UnknownId_ReturnsNotFound() throws Exception {
-        expectProblem(mockMvc.perform(get("/board-status/{id}", 0L)), HttpStatus.NOT_FOUND);
+        expectProblem(performAsOwner(mockMvc, get("/board-status/{id}", 0L)), HttpStatus.NOT_FOUND);
     }
 
     @Test
@@ -65,7 +65,7 @@ class BoardStatusControllerIntegrationTest extends IntegrationTestBase {
         long boardId = createBoard("Project", "");
         long statusId = createStatus(boardId, "Todo", 2);
 
-        mockMvc.perform(patch("/board-status/{id}", statusId)
+        performAsOwner(mockMvc, patch("/board-status/{id}", statusId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title": "In progress"}
@@ -81,7 +81,7 @@ class BoardStatusControllerIntegrationTest extends IntegrationTestBase {
 
     @Test
     void createStatus_NegativePosition_ReturnsFieldError() throws Exception {
-        expectProblem(mockMvc.perform(post("/board-status")
+        expectProblem(performAsOwner(mockMvc, post("/board-status")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"boardId":1, "name":"To do", "position":-1}
@@ -94,7 +94,7 @@ class BoardStatusControllerIntegrationTest extends IntegrationTestBase {
     void updateStatus_BlankTitle_ReportsNameAndKeepsStoredValue() throws Exception {
         long statusId = createStatus(1L, "To do", 2);
 
-        expectProblem(mockMvc.perform(patch("/board-status/{id}", statusId)
+        expectProblem(performAsOwner(mockMvc, patch("/board-status/{id}", statusId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title":" "}
@@ -108,7 +108,7 @@ class BoardStatusControllerIntegrationTest extends IntegrationTestBase {
 
     @Test
     void updateStatus_UnknownId_ReturnsNotFound() throws Exception {
-        expectProblem(mockMvc.perform(patch("/board-status/{id}", 0L)
+        expectProblem(performAsOwner(mockMvc, patch("/board-status/{id}", 0L)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title": "Updated"}
@@ -126,7 +126,7 @@ class BoardStatusControllerIntegrationTest extends IntegrationTestBase {
         ReorderBoardStatusesRequest request = new ReorderBoardStatusesRequest(List.of(third, first, second));
 
         // Act & Assert
-        mockMvc.perform(put("/boards/{boardId}/status-order", boardId)
+        performAsOwner(mockMvc, put("/boards/{boardId}/status-order", boardId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -158,12 +158,12 @@ class BoardStatusControllerIntegrationTest extends IntegrationTestBase {
         String doneGroupPath = "$.groups['" + doneId + "']";
 
         // Act & Assert
-        mockMvc.perform(put("/boards/{boardId}/status-order", boardId)
+        performAsOwner(mockMvc, put("/boards/{boardId}/status-order", boardId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/views/{id}/tasks", viewId))
+        performAsOwner(mockMvc, get("/views/{id}/tasks", viewId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath(doneGroupPath + ".position").value(0))
                 .andExpect(jsonPath(doneGroupPath + ".items[0].id").value(doneTaskId))
@@ -183,12 +183,12 @@ class BoardStatusControllerIntegrationTest extends IntegrationTestBase {
         ReorderBoardStatusesRequest request = new ReorderBoardStatusesRequest(List.of(doneId, todoId));
 
         // Act & Assert
-        mockMvc.perform(put("/boards/{boardId}/status-order", boardId)
+        performAsOwner(mockMvc, put("/boards/{boardId}/status-order", boardId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(put("/boards/{boardId}/status-order", boardId)
+        performAsOwner(mockMvc, put("/boards/{boardId}/status-order", boardId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -218,7 +218,7 @@ class BoardStatusControllerIntegrationTest extends IntegrationTestBase {
                 "{\"statusIds\":null}",
                 "{}"
         }) {
-            expectProblem(mockMvc.perform(put("/boards/{boardId}/status-order", boardId)
+            expectProblem(performAsOwner(mockMvc, put("/boards/{boardId}/status-order", boardId)
                     .contentType(MediaType.APPLICATION_JSON).content(body)), HttpStatus.BAD_REQUEST);
         }
         expectStatus(first, boardId, "Todo", 3);
@@ -229,10 +229,10 @@ class BoardStatusControllerIntegrationTest extends IntegrationTestBase {
     @Test
     void reorderStatuses_EmptyBoardAndUnknownBoard() throws Exception {
         long boardId = createBoard("Empty", "");
-        mockMvc.perform(put("/boards/{boardId}/status-order", boardId)
+        performAsOwner(mockMvc, put("/boards/{boardId}/status-order", boardId)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"statusIds\":[]}"))
                 .andExpect(status().isOk()).andExpect(content().json("[]"));
-        expectProblem(mockMvc.perform(put("/boards/{boardId}/status-order", 0L)
+        expectProblem(performAsOwner(mockMvc, put("/boards/{boardId}/status-order", 0L)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"statusIds\":[]}")), HttpStatus.NOT_FOUND);
     }
 
@@ -243,11 +243,11 @@ class BoardStatusControllerIntegrationTest extends IntegrationTestBase {
 
         expectStatus(statusId, boardId, "Todo", 2);
 
-        mockMvc.perform(delete("/board-status/{id}", statusId))
+        performAsOwner(mockMvc, delete("/board-status/{id}", statusId))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
 
-        mockMvc.perform(get("/board-status/{id}", statusId))
+        performAsOwner(mockMvc, get("/board-status/{id}", statusId))
                 .andExpect(status().isNotFound());
     }
 
@@ -261,22 +261,22 @@ class BoardStatusControllerIntegrationTest extends IntegrationTestBase {
         long otherTaskId = createTask(boardId, "Other", "Description", otherStatusId);
 
         // Act & Assert
-        mockMvc.perform(delete("/board-status/{id}", statusId))
+        performAsOwner(mockMvc, delete("/board-status/{id}", statusId))
                 .andExpect(status().isNoContent());
 
-        mockMvc.perform(get("/tasks/{id}", taskId))
+        performAsOwner(mockMvc, get("/tasks/{id}", taskId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.boardId").value(boardId))
                 .andExpect(jsonPath("$.title").value("Task"))
                 .andExpect(jsonPath("$.status").doesNotExist());
-        mockMvc.perform(get("/tasks/{id}", otherTaskId))
+        performAsOwner(mockMvc, get("/tasks/{id}", otherTaskId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status.id").value(otherStatusId));
         expectStatus(otherStatusId, boardId, "Done", 1);
     }
 
     private void expectStatus(long statusId, long boardId, String name, int position) throws Exception {
-        mockMvc.perform(get("/board-status/{id}", statusId))
+        performAsOwner(mockMvc, get("/board-status/{id}", statusId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(statusId))
                 .andExpect(jsonPath("$.boardId").value(boardId))

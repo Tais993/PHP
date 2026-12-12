@@ -26,6 +26,22 @@ public class BoardRepositoryImpl implements BoardRepository {
     }
 
     @Override
+    public boolean existsByIdAndOwnerAccountId(long boardId, long accountId) {
+        return jpaRepository.existsByIdAndOwnerAccountId(boardId, accountId);
+    }
+
+    @Override
+    public boolean existsAccessibleByAccountId(long boardId, long accountId) {
+        return jpaRepository.existsAccessibleByAccountId(boardId, accountId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Board> findAccessibleByAccountId(long boardId, long accountId) {
+        return jpaRepository.findAccessibleByAccountId(boardId, accountId).map(BoardMapper::toDomain);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<Board> findById(long id) {
         return jpaRepository.findById(id)

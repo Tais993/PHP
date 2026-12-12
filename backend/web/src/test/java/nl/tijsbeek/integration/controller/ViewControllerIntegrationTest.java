@@ -19,7 +19,7 @@ import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.auth.signing-key=" + IntegrationTestBase.SIGNING_KEY)
 @IntegrationTest
 @AutoConfigureMockMvc
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
@@ -38,7 +38,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
         long boardId = createBoard("Project board", "");
 
         // Act & Assert
-        mockMvc.perform(post("/views")
+        performAsOwner(mockMvc, post("/views")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -63,7 +63,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.filterRules").isArray())
                 .andExpect(jsonPath("$.filterRules").isEmpty());
 
-        mockMvc.perform(get("/boards/{id}/views", boardId))
+        performAsOwner(mockMvc, get("/boards/{id}/views", boardId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].name", contains("Project view")))
                 .andExpect(jsonPath("$[0].type").value("BOARD"))
@@ -76,7 +76,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
     @Test
     void createBoardView_InvalidType_ReturnsBadRequest() throws Exception {
         // Act & Assert
-        mockMvc.perform(post("/views")
+        performAsOwner(mockMvc, post("/views")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -102,7 +102,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
         long viewId = createView(boardId, "Original view", "BOARD", "STATUS", "CREATED_AT", "DESC", 4);
         createView(boardId, "Other view", "BOARD", "STATUS", "TITLE", "ASC", 3);
 
-        mockMvc.perform(post("/views/{id}/details", viewId)
+        performAsOwner(mockMvc, post("/views/{id}/details", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isOk())
@@ -112,7 +112,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.sortBy").value("CREATED_AT"))
                 .andExpect(jsonPath("$.sortDirection").value("DESC"));
 
-        mockMvc.perform(get("/boards/{id}/views", boardId))
+        performAsOwner(mockMvc, get("/boards/{id}/views", boardId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].name", contains("Other view", "Renamed view")))
                 .andExpect(jsonPath("$[1].id").value(viewId))
@@ -122,7 +122,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
     @Test
     void updateViewDetails_MissingView_ReturnsNotFound() throws Exception {
         long missingViewId = Long.MAX_VALUE;
-        expectMissingView(mockMvc.perform(post("/views/{id}/details", missingViewId)
+        expectMissingView(performAsOwner(mockMvc, post("/views/{id}/details", missingViewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"Renamed view"}
@@ -134,7 +134,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
     void duplicateView_PlainTextName_SavesCopyWithSourceSettings() throws Exception {
         long boardId = createBoard("Project board", "");
         long viewId = createView(boardId, "Original view", "BOARD", "STATUS", "CREATED_AT", "DESC", 3);
-        mockMvc.perform(put("/views/{id}/filter-rules", viewId)
+        performAsOwner(mockMvc, put("/views/{id}/filter-rules", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"filterRules":[{"field":"TITLE","operator":"CONTAINS","values":["Project"]}]}
@@ -142,7 +142,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isOk());
 
         String copyName = "Copy of Caf\u00e9";
-        mockMvc.perform(post("/views/{id}/duplicate", viewId)
+        performAsOwner(mockMvc, post("/views/{id}/duplicate", viewId)
                         .contentType(new MediaType(MediaType.TEXT_PLAIN, UTF_8))
                         .content(copyName.getBytes(UTF_8)))
                 .andExpect(status().isOk())
@@ -158,7 +158,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.filterRules[0].operator").value("CONTAINS"))
                 .andExpect(jsonPath("$.filterRules[0].values[0]").value("Project"));
 
-        mockMvc.perform(get("/boards/{id}/views", boardId))
+        performAsOwner(mockMvc, get("/boards/{id}/views", boardId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].name", contains(copyName, "Original view")))
                 .andExpect(jsonPath("$[0].filterRules[0].values[0]").value("Project"))
@@ -169,7 +169,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
     @Test
     void duplicateView_MissingView_ReturnsNotFound() throws Exception {
         long missingViewId = Long.MAX_VALUE;
-        expectMissingView(mockMvc.perform(post("/views/{id}/duplicate", missingViewId)
+        expectMissingView(performAsOwner(mockMvc, post("/views/{id}/duplicate", missingViewId)
                         .contentType(MediaType.TEXT_PLAIN)
                         .content("Copy of view")),
                 missingViewId);
@@ -185,7 +185,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
         long viewId = createView(1L, "Board view", "BOARD", "STATUS", "CREATED_AT", "ASC", 3);
 
         // Act & Assert
-        mockMvc.perform(put("/views/{id}/sorting", viewId)
+        performAsOwner(mockMvc, put("/views/{id}/sorting", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"sortBy":"TITLE","sortDirection":"DESC"}
@@ -195,11 +195,11 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.sortBy").value("TITLE"))
                 .andExpect(jsonPath("$.sortDirection").value("DESC"));
 
-        mockMvc.perform(get("/views/{id}", viewId))
+        performAsOwner(mockMvc, get("/views/{id}", viewId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sortBy").value("TITLE"))
                 .andExpect(jsonPath("$.sortDirection").value("DESC"));
-        mockMvc.perform(get("/views/{id}/tasks", viewId))
+        performAsOwner(mockMvc, get("/views/{id}/tasks", viewId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.groups.*.items[*].title", contains("C task", "B task", "A task")));
     }
@@ -210,7 +210,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
         long viewId = createView(1L);
 
         // Act & Assert
-        mockMvc.perform(put("/views/{id}/sorting", viewId)
+        performAsOwner(mockMvc, put("/views/{id}/sorting", viewId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"sortBy":"TITLE","sortDirection":"INVALID"}
@@ -221,7 +221,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
     @Test
     void updateSortingView_MissingView_ReturnsNotFound() throws Exception {
         // Act & Assert
-        expectProblem(mockMvc.perform(put("/views/{id}/sorting", Long.MAX_VALUE)
+        expectProblem(performAsOwner(mockMvc, put("/views/{id}/sorting", Long.MAX_VALUE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"sortBy":"TITLE","sortDirection":"DESC"}
@@ -237,7 +237,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
         long viewId = createView(1L);
 
         // Act & Assert
-        mockMvc.perform(get("/views/{id}", viewId))
+        performAsOwner(mockMvc, get("/views/{id}", viewId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(viewId))
                 .andExpect(jsonPath("$.boardId").value(1L))
@@ -254,7 +254,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
     @Test
     void getView_MissingView_ReturnsNotFound() throws Exception {
         // Act & Assert
-        expectProblem(mockMvc.perform(get("/views/{id}", Long.MAX_VALUE)), HttpStatus.NOT_FOUND)
+        expectProblem(performAsOwner(mockMvc, get("/views/{id}", Long.MAX_VALUE)), HttpStatus.NOT_FOUND)
                 .andExpect(jsonPath("$.detail").isString())
                 .andExpect(jsonPath("$.detail").value(not(blankOrNullString())));
     }
@@ -262,7 +262,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
     @Test
     void getViewTasks_MissingView_ReturnsNotFoundProblemDetail() throws Exception {
         // Act & Assert
-        expectProblem(mockMvc.perform(get("/views/{id}/tasks", Long.MAX_VALUE)), HttpStatus.NOT_FOUND);
+        expectProblem(performAsOwner(mockMvc, get("/views/{id}/tasks", Long.MAX_VALUE)), HttpStatus.NOT_FOUND);
     }
 
     @Test
@@ -283,7 +283,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
         String doneGroupPath = "$.groups['" + doneId + "']";
 
         // Act & Assert
-        mockMvc.perform(get("/views/{id}/tasks", viewId))
+        performAsOwner(mockMvc, get("/views/{id}/tasks", viewId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.groupedBy").value("STATUS"))
                 .andExpect(jsonPath("$.groups.*.id", containsInAnyOrder((int) todoId, (int) doneId)))
@@ -322,7 +322,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
         String doneGroupPath = "$.groups['" + doneId + "']";
 
         // Act & Assert
-        mockMvc.perform(get("/views/{id}/tasks", viewId))
+        performAsOwner(mockMvc, get("/views/{id}/tasks", viewId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.groups.*.id", containsInAnyOrder((int) todoId, (int) doneId)))
                 .andExpect(jsonPath(todoGroupPath + ".items[*].id", contains((int) taskId)))
@@ -347,7 +347,7 @@ class ViewControllerIntegrationTest extends IntegrationTestBase {
         String unassignedGroupPath = "$.groups.*[?(@.id == null)]";
 
         // Act & Assert
-        mockMvc.perform(get("/views/{id}/tasks", viewId))
+        performAsOwner(mockMvc, get("/views/{id}/tasks", viewId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.groupedBy").value("STATUS"))
                 .andExpect(jsonPath("$.groups.*.name", containsInAnyOrder("To do", "Unassigned")))

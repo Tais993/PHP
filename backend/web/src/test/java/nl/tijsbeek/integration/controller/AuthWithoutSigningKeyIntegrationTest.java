@@ -32,7 +32,7 @@ class AuthWithoutSigningKeyIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void authIsUnavailableWithoutAKeyAndAnonymousBoardAccessStillWorks() throws Exception {
+    void authIsUnavailableWithoutAKeyAndBoardAccessIsDenied() throws Exception {
         String body = """
                 {"email":"ada@example.com","password":"test password"}
                 """;
@@ -45,7 +45,6 @@ class AuthWithoutSigningKeyIntegrationTest extends IntegrationTestBase {
                 .containsExactly(ownerAccountId());
 
         mockMvc.perform(get("/api/boards").contextPath("/api"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].title").value("Inbox"));
+                .andExpect(status().isUnauthorized());
     }
 }

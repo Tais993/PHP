@@ -10,6 +10,8 @@ public interface AccountRepository {
 
     Optional<Account> findByEmail(String email);
 
+    Optional<Account> findByCredentials(String email, String password);
+
     Account save(Account account);
 
     void deleteById(long id);

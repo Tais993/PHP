@@ -131,17 +131,17 @@ Backend settings are configured in `backend/web/src/main/resources/application.p
 
 ==== Account Authentication
 
-Set `AUTH_SIGNING_KEY` in the backend environment to enable registration and login. Generate a key with `openssl rand -base64 32` and keep it in your deployment's secret store. Docker Compose passes the shell environment value to the backend. With the key unset, auth requests with valid input return `503`, and board creation requires signing to be configured. A malformed or undersized key fails startup.
+Set `AUTH_SIGNING_KEY` in the backend environment to enable registration and login. Generate a key with `openssl rand -base64 32` and keep it in your deployment's secret store. Docker Compose passes the shell environment value to the backend. With the key unset, registration and login with valid input return `503`, and protected API requests return `401`. A malformed or undersized key fails startup.
 
 `POST /api/auth/register` and `POST /api/auth/login` accept an email and password as JSON. Registration requires at least 8 characters, and both endpoints accept passwords up to 1024 characters. Both return the account ID and email with a signed, expiring Bearer access token. The JWT subject is the stable account ID.
 
-Creating a board requires a valid bearer token. The frontend keeps the token in memory until a reload. The board list currently returns all boards, and other board routes remain public.
+Board, task, status, and view requests require an `Authorization: Bearer <access-token>` header. An account can list and edit boards it owns or belongs to, along with their contents. Only the owner can delete a board. Missing and inaccessible board resources return `404`. The current frontend keeps the token in memory until a reload and sends it on board creation. Its other board data calls require the frontend authentication update to work with this API.
 
 `DELETE /api/auth/account` deletes the account identified by the bearer token and removes its board memberships. It returns `204` on success or `409` while the account still owns boards. Delete those boards before deleting the account.
 
 ==== Board Ownership Migration
 
-V11 leaves pre-existing boards unassigned, including the Inbox created on a fresh database. Unassigned boards and their contents are public. The migration needs no account or credential configuration. A newly created board belongs to the account authenticated by the create request.
+V11 leaves pre-existing boards unassigned, including the Inbox created on a fresh database. Unassigned boards and their contents are hidden unless the account has an explicit membership. The owner backfill is required to restore owner access to those boards. A newly created board belongs to the account authenticated by the create request.
 
 ==== Frontend Environment Variables
 

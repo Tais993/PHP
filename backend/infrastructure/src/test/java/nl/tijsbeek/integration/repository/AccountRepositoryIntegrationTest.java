@@ -4,6 +4,7 @@ import nl.tijsbeek.entities.Account;
 import nl.tijsbeek.exceptions.DuplicateAccountEmailException;
 import nl.tijsbeek.integration.fixtures.IntegrationTestBase;
 import nl.tijsbeek.interfaces.repositories.AccountRepository;
+import nl.tijsbeek.interfaces.services.PasswordHasher;
 import nl.tijsbeek.testing.annotations.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,11 +22,14 @@ class AccountRepositoryIntegrationTest extends IntegrationTestBase {
     private static final String ENCODED_PASSWORD = "encoded-password-fixture";
 
     private final AccountRepository accountRepository;
+    private final PasswordHasher passwordHasher;
     private final JdbcTemplate jdbcTemplate;
 
-    AccountRepositoryIntegrationTest(JdbcTemplate jdbcTemplate, AccountRepository accountRepository) {
+    AccountRepositoryIntegrationTest(JdbcTemplate jdbcTemplate, AccountRepository accountRepository,
+                                     PasswordHasher passwordHasher) {
         super(jdbcTemplate);
         this.accountRepository = accountRepository;
+        this.passwordHasher = passwordHasher;
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -44,6 +48,17 @@ class AccountRepositoryIntegrationTest extends IntegrationTestBase {
             assertThat(account.getPasswordHash()).isEqualTo(ENCODED_PASSWORD);
         });
         assertThat(accountRepository.findByEmail("missing@example.com")).isEmpty();
+    }
+
+    @Test
+    void findsAccountOnlyWhenCredentialsMatch() {
+        String password = "test password";
+        Account saved = accountRepository.save(new Account(null, "ada@example.com", passwordHasher.encode(password)));
+
+        assertThat(accountRepository.findByCredentials(" ADA@example.com ", password))
+                .hasValueSatisfying(account -> assertThat(account.getId()).isEqualTo(saved.getId()));
+        assertThat(accountRepository.findByCredentials("ada@example.com", "wrong password")).isEmpty();
+        assertThat(accountRepository.findByCredentials("missing@example.com", password)).isEmpty();
     }
 
     @Test

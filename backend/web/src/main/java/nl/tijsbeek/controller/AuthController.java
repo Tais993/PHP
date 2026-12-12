@@ -1,24 +1,22 @@
 package nl.tijsbeek.controller;
 
 import jakarta.validation.Valid;
-import nl.tijsbeek.config.BearerAuthentication;
 import nl.tijsbeek.dto.request.AuthRequest;
 import nl.tijsbeek.dto.response.AuthResponse;
 import nl.tijsbeek.interfaces.services.AccountService;
 import nl.tijsbeek.interfaces.services.AuthenticationService;
 import nl.tijsbeek.results.AuthenticationResult;
 import org.springframework.http.CacheControl;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,13 +27,10 @@ public class AuthController {
 
     private final AuthenticationService authenticationService;
     private final AccountService accountService;
-    private final BearerAuthentication authentication;
 
-    public AuthController(AuthenticationService authenticationService, AccountService accountService,
-                          BearerAuthentication authentication) {
+    public AuthController(AuthenticationService authenticationService, AccountService accountService) {
         this.authenticationService = authenticationService;
         this.accountService = accountService;
-        this.authentication = authentication;
     }
 
     @PostMapping("/register")
@@ -53,8 +48,8 @@ public class AuthController {
 
     @DeleteMapping("/account")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteAccount(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        accountService.deleteAccount(authentication.requireAccountId(authorization));
+    public void deleteAccount(@AuthenticationPrincipal Long accountId) {
+        accountService.deleteAccount(accountId);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

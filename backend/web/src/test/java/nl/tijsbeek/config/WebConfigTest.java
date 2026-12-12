@@ -5,10 +5,13 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.context.support.TestPropertySourceUtils;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.CorsFilter;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
 import java.util.Arrays;
@@ -32,7 +35,7 @@ class WebConfigTest {
         try (var context = context(configured)) {
             var request = get("/api/boards").contextPath("/api");
             if (!origin.isEmpty()) request.header("Origin", origin);
-            var result = MockMvcBuilders.webAppContextSetup(context).build()
+            var result = mockMvc(context)
                     .perform(request).andExpect(status().is(expectedStatus));
             if (expectedStatus == 200 && !origin.isEmpty()) {
                 result.andExpect(header().string("Access-Control-Allow-Origin", origin));
@@ -50,7 +53,7 @@ class WebConfigTest {
     })
     void allowsJsonPreflightAndTrimsMultipleOrigins(String method, String path) throws Exception {
         try (var context = context("https://frontend.example, https://preview.example ")) {
-            var response = MockMvcBuilders.webAppContextSetup(context).build()
+            var response = mockMvc(context)
                     .perform(options(path).contextPath("/api")
                             .header("Origin", "https://preview.example")
                             .header("Access-Control-Request-Method", method)
@@ -78,7 +81,7 @@ class WebConfigTest {
     })
     void allowsAuthorizationPreflightOnlyForConfiguredOrigins(String origin, int expectedStatus) throws Exception {
         try (AnnotationConfigWebApplicationContext context = context("https://frontend.example")) {
-            ResultActions result = MockMvcBuilders.webAppContextSetup(context).build()
+            ResultActions result = mockMvc(context)
                     .perform(options("/api/auth/login").contextPath("/api")
                             .header("Origin", origin)
                             .header("Access-Control-Request-Method", "POST")
@@ -100,6 +103,11 @@ class WebConfigTest {
         return Arrays.stream(headerValue.split(","))
                 .map(String::trim)
                 .toList();
+    }
+
+    private MockMvc mockMvc(AnnotationConfigWebApplicationContext context) {
+        var source = context.getBean(UrlBasedCorsConfigurationSource.class);
+        return MockMvcBuilders.webAppContextSetup(context).addFilters(new CorsFilter(source)).build();
     }
 
     private AnnotationConfigWebApplicationContext context(String origins) {

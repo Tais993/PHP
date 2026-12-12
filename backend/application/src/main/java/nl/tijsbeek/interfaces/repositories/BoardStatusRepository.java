@@ -9,6 +9,8 @@ public interface BoardStatusRepository {
 
     Optional<BoardStatus> findById(long id);
 
+    Optional<BoardStatus> findAccessibleByAccountId(long statusId, long accountId);
+
     Optional<BoardStatus> findByIdAndBoardId(long statusId, long boardId);
 
     List<BoardStatus> findAll();

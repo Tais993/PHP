@@ -34,6 +34,12 @@ public class BoardStatusRepositoryImpl implements BoardStatusRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<BoardStatus> findAccessibleByAccountId(long statusId, long accountId) {
+        return jpaRepository.findAccessibleByAccountId(statusId, accountId).map(BoardStatusMapper::toDomain);
+    }
+
+    @Override
     public Optional<BoardStatus> findByIdAndBoardId(long statusId, long boardId) {
         return jpaRepository.findByIdAndBoardId(statusId, boardId)
                 .map(BoardStatusMapper::toDomain);

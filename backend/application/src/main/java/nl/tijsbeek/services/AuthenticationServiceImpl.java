@@ -21,7 +21,6 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     private final AccountRepository accountRepository;
     private final PasswordHasher passwordHasher;
     private final TokenIssuer tokenIssuer;
-    private final String missingAccountHash;
 
     public AuthenticationServiceImpl(AccountService accountService, AccountRepository accountRepository,
                                      PasswordHasher passwordHasher, TokenIssuer tokenIssuer) {
@@ -29,7 +28,6 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         this.accountRepository = accountRepository;
         this.passwordHasher = passwordHasher;
         this.tokenIssuer = tokenIssuer;
-        this.missingAccountHash = passwordHasher.encode("missing-account");
     }
 
     @Override
@@ -52,14 +50,8 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         requireValidPassword(password);
 
         tokenIssuer.requireAvailable();
-        Account account = accountRepository.findByEmail(email).orElse(null);
-        // Perform the same password hashing work for an unknown email.
-        String passwordHash = account == null ? missingAccountHash : account.getPasswordHash();
-        boolean passwordMatches = passwordHasher.matches(password, passwordHash);
-
-        if (account == null || !passwordMatches) {
-            throw new InvalidCredentialsException();
-        }
+        Account account = accountRepository.findByCredentials(email, password)
+                .orElseThrow(InvalidCredentialsException::new);
 
         return new AuthenticationResult(account, tokenIssuer.issue(account.getId()));
     }

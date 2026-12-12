@@ -1,6 +1,5 @@
 package nl.tijsbeek.controller;
 
-import nl.tijsbeek.config.BearerAuthentication;
 import nl.tijsbeek.dto.request.CreateBoardRequest;
 import nl.tijsbeek.dto.request.ReorderBoardStatusesRequest;
 import nl.tijsbeek.dto.request.ReorderBoardViewsRequest;
@@ -14,8 +13,8 @@ import nl.tijsbeek.interfaces.services.BoardService;
 import nl.tijsbeek.interfaces.services.BoardStatusService;
 import nl.tijsbeek.interfaces.services.BoardViewService;
 import nl.tijsbeek.interfaces.services.TaskService;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -29,31 +28,25 @@ public class BoardController {
     private final TaskService taskService;
     private final BoardViewService boardViewService;
     private final BoardStatusService boardStatusService;
-    private final BearerAuthentication authentication;
 
     public BoardController(BoardService boardService, TaskService taskService, BoardViewService boardViewService,
-                           BoardStatusService boardStatusService, BearerAuthentication authentication) {
+                           BoardStatusService boardStatusService) {
         this.boardService = requireNonNull(boardService);
         this.taskService = taskService;
         this.boardViewService = boardViewService;
         this.boardStatusService = boardStatusService;
-        this.authentication = authentication;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public BoardResponse create(
-            @RequestBody CreateBoardRequest request,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization
-    ) {
-        long accountId = authentication.requireAccountId(authorization);
-        return BoardResponse.fromDomain(boardService.createBoard(request.toDomain(accountId)));
+    public BoardResponse create(@AuthenticationPrincipal Long accountId, @RequestBody CreateBoardRequest request) {
+        return BoardResponse.fromDomain(boardService.createBoard(accountId, request.title(), request.description()));
     }
 
     @GetMapping
     @ResponseStatus(HttpStatus.OK)
-    public List<BoardResponse> receive() {
-        return boardService.getAllBoards()
+    public List<BoardResponse> receive(@AuthenticationPrincipal Long accountId) {
+        return boardService.getAllBoards(accountId)
                 .stream()
                 .map(BoardResponse::fromDomain)
                 .toList();
@@ -61,23 +54,24 @@ public class BoardController {
 
     @GetMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
-    public BoardResponse receive(@PathVariable final long id) {
-        return boardService.getBoard(id)
+    public BoardResponse receive(@AuthenticationPrincipal Long accountId, @PathVariable final long id) {
+        return boardService.getBoard(accountId, id)
                 .map(BoardResponse::fromDomain)
                 .orElseThrow(() -> new BoardNotFoundException(id));
     }
 
     @PatchMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
-    public BoardResponse update(@PathVariable final long id, @RequestBody UpdateBoardRequest request) {
+    public BoardResponse update(@AuthenticationPrincipal Long accountId, @PathVariable final long id,
+                                @RequestBody UpdateBoardRequest request) {
         return BoardResponse.fromDomain(boardService.updateBoard(
-                id, request.titleToFieldUpdate(), request.descriptionToFieldUpdate()));
+                accountId, id, request.titleToFieldUpdate(), request.descriptionToFieldUpdate()));
     }
 
     @GetMapping("/{boardId}/tasks")
     @ResponseStatus(HttpStatus.OK)
-    public List<TaskResponse> receiveTasks(@PathVariable final long boardId) {
-        return taskService.getAllTasksByBoardId(boardId)
+    public List<TaskResponse> receiveTasks(@AuthenticationPrincipal Long accountId, @PathVariable final long boardId) {
+        return taskService.getAllTasksByBoardId(accountId, boardId)
                 .stream()
                 .map(TaskResponse::fromDomain)
                 .toList();
@@ -85,8 +79,8 @@ public class BoardController {
 
     @GetMapping("/{boardId}/status")
     @ResponseStatus(HttpStatus.OK)
-    public List<StatusResponse> receiveStatus(@PathVariable final long boardId) {
-        return boardStatusService.getAllByBoardId(boardId)
+    public List<StatusResponse> receiveStatus(@AuthenticationPrincipal Long accountId, @PathVariable final long boardId) {
+        return boardStatusService.getAllByBoardId(accountId, boardId)
                 .stream()
                 .map(StatusResponse::fromDomain)
                 .toList();
@@ -94,9 +88,9 @@ public class BoardController {
 
     @PutMapping("/{boardId}/status-order")
     @ResponseStatus(HttpStatus.OK)
-    public List<StatusResponse> reorderStatuses(@PathVariable final long boardId,
-                                                @RequestBody ReorderBoardStatusesRequest request) {
-        return boardStatusService.reorderBoardStatuses(boardId, request.statusIds())
+    public List<StatusResponse> reorderStatuses(@AuthenticationPrincipal Long accountId, @PathVariable final long boardId,
+                                               @RequestBody ReorderBoardStatusesRequest request) {
+        return boardStatusService.reorderBoardStatuses(accountId, boardId, request.statusIds())
                 .stream()
                 .map(StatusResponse::fromDomain)
                 .toList();
@@ -104,8 +98,8 @@ public class BoardController {
 
     @GetMapping("/{boardId}/views")
     @ResponseStatus(HttpStatus.OK)
-    public List<BoardViewResponse> receiveViews(@PathVariable final long boardId) {
-        return boardViewService.getBoardViews(boardId)
+    public List<BoardViewResponse> receiveViews(@AuthenticationPrincipal Long accountId, @PathVariable final long boardId) {
+        return boardViewService.getBoardViews(accountId, boardId)
                 .stream()
                 .map(BoardViewResponse::fromDomain)
                 .toList();
@@ -113,9 +107,9 @@ public class BoardController {
 
     @PutMapping("/{boardId}/view-order")
     @ResponseStatus(HttpStatus.OK)
-    public List<BoardViewResponse> reorderViews(@PathVariable final long boardId,
-                                                @RequestBody ReorderBoardViewsRequest request) {
-        return boardViewService.reorderBoardViews(boardId, request.viewIds())
+    public List<BoardViewResponse> reorderViews(@AuthenticationPrincipal Long accountId, @PathVariable final long boardId,
+                                               @RequestBody ReorderBoardViewsRequest request) {
+        return boardViewService.reorderBoardViews(accountId, boardId, request.viewIds())
                 .stream()
                 .map(BoardViewResponse::fromDomain)
                 .toList();
@@ -123,7 +117,7 @@ public class BoardController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable final long id) {
-        boardService.deleteBoard(id);
+    public void delete(@AuthenticationPrincipal Long accountId, @PathVariable final long id) {
+        boardService.deleteBoard(accountId, id);
     }
 }

@@ -1,9 +1,7 @@
 package nl.tijsbeek.services;
 
 import nl.tijsbeek.entities.BoardStatus;
-import nl.tijsbeek.exceptions.BoardNotFoundException;
 import nl.tijsbeek.exceptions.BoardStatusNotFoundException;
-import nl.tijsbeek.interfaces.repositories.BoardRepository;
 import nl.tijsbeek.interfaces.repositories.BoardStatusRepository;
 import nl.tijsbeek.interfaces.services.BoardStatusService;
 import nl.tijsbeek.interfaces.services.FieldUpdate;
@@ -16,46 +14,34 @@ import java.util.Optional;
 public class BoardStatusServiceImpl implements BoardStatusService {
 
     private final BoardStatusRepository boardStatusRepository;
-    private final BoardRepository boardRepository;
+    private final BoardAccessPolicy access;
 
-    public BoardStatusServiceImpl(BoardStatusRepository boardStatusRepository, BoardRepository boardRepository) {
+    public BoardStatusServiceImpl(BoardStatusRepository boardStatusRepository, BoardAccessPolicy access) {
         this.boardStatusRepository = boardStatusRepository;
-        this.boardRepository = boardRepository;
+        this.access = access;
     }
 
     @Override
-    public BoardStatus createBoardStatus(BoardStatus boardStatus) {
-        Long boardId = boardStatus.getBoardId();
-        if (boardId != null && !boardRepository.existsById(boardId)) {
-            throw new BoardNotFoundException(boardId);
-        }
+    public BoardStatus createBoardStatus(long accountId, BoardStatus boardStatus) {
+        access.requireAccess(accountId, boardStatus.getBoardId());
 
         return boardStatusRepository.save(boardStatus);
     }
 
     @Override
-    public List<BoardStatus> createBoardStatuses(List<BoardStatus> boardStatuses) {
-        return boardStatusRepository.saveAll(boardStatuses);
+    public Optional<BoardStatus> getBoardStatus(long accountId, long boardStatusId) {
+        return boardStatusRepository.findAccessibleByAccountId(boardStatusId, accountId);
     }
 
     @Override
-    public Optional<BoardStatus> getBoardStatus(long boardStatusId) {
-        return boardStatusRepository.findById(boardStatusId);
-    }
-
-    @Override
-    public List<BoardStatus> getAllBoardStatuses() {
-        return boardStatusRepository.findAll();
-    }
-
-    @Override
-    public List<BoardStatus> getAllByBoardId(long boardId) {
+    public List<BoardStatus> getAllByBoardId(long accountId, long boardId) {
+        access.requireAccess(accountId, boardId);
         return boardStatusRepository.findAllByBoardId(boardId);
     }
 
     @Override
-    public BoardStatus updateBoardStatus(long boardStatusId, FieldUpdate<String> name) {
-        BoardStatus boardStatus = boardStatusRepository.findById(boardStatusId)
+    public BoardStatus updateBoardStatus(long accountId, long boardStatusId, FieldUpdate<String> name) {
+        BoardStatus boardStatus = getBoardStatus(accountId, boardStatusId)
                 .orElseThrow(() -> new BoardStatusNotFoundException(boardStatusId));
 
         if (name.supplied()) {
@@ -66,10 +52,8 @@ public class BoardStatusServiceImpl implements BoardStatusService {
     }
 
     @Override
-    public List<BoardStatus> reorderBoardStatuses(long boardId, List<Long> statusIds) {
-        if (!boardRepository.existsById(boardId)) {
-            throw new BoardNotFoundException(boardId);
-        }
+    public List<BoardStatus> reorderBoardStatuses(long accountId, long boardId, List<Long> statusIds) {
+        access.requireAccess(accountId, boardId);
         return boardStatusRepository.saveAll(
                 Ordering.reorder(statusIds,
                         boardStatusRepository.findAllByBoardId(boardId),
@@ -80,7 +64,8 @@ public class BoardStatusServiceImpl implements BoardStatusService {
 
 
     @Override
-    public void deleteBoardStatus(long boardStatusId) {
+    public void deleteBoardStatus(long accountId, long boardStatusId) {
+        getBoardStatus(accountId, boardStatusId).orElseThrow(() -> new BoardStatusNotFoundException(boardStatusId));
         boardStatusRepository.deleteById(boardStatusId);
     }
 }

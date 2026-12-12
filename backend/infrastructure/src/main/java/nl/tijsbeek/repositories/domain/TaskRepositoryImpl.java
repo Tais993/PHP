@@ -39,14 +39,21 @@ public class TaskRepositoryImpl implements TaskRepository {
     @Override
     @Transactional(readOnly = true)
     public Optional<Task> findById(long id) {
-        return jpaRepository.findById(id)
-                .map(task -> {
-                    BoardStatus status = Optional.ofNullable(task.getStatusId())
-                            .flatMap(boardStatusJpaRepository::findById)
-                            .map(BoardStatusMapper::toDomain)
-                            .orElse(null);
-                    return TaskMapper.toDomain(task, status);
-                });
+        return jpaRepository.findById(id).map(this::toDomainWithStatus);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Task> findAccessibleByAccountId(long taskId, long accountId) {
+        return jpaRepository.findAccessibleByAccountId(taskId, accountId).map(this::toDomainWithStatus);
+    }
+
+    private Task toDomainWithStatus(TaskJPA task) {
+        BoardStatus status = Optional.ofNullable(task.getStatusId())
+                .flatMap(boardStatusJpaRepository::findById)
+                .map(BoardStatusMapper::toDomain)
+                .orElse(null);
+        return TaskMapper.toDomain(task, status);
     }
 
     @Override
@@ -59,6 +66,12 @@ public class TaskRepositoryImpl implements TaskRepository {
     @Transactional(readOnly = true)
     public List<Task> findAllByBoardId(long boardId) {
         return toDomainWithStatuses(jpaRepository.findAllByBoardId(boardId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Task> findAllAccessibleByAccountId(long accountId) {
+        return toDomainWithStatuses(jpaRepository.findAllAccessibleByAccountId(accountId));
     }
 
     private List<Task> toDomainWithStatuses(List<TaskJPA> tasks) {

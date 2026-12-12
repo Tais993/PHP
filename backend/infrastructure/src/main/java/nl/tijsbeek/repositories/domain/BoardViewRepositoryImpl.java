@@ -32,6 +32,12 @@ public class BoardViewRepositoryImpl implements BoardViewRepository {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<BoardView> findAccessibleByAccountId(long boardViewId, long accountId) {
+        return jpaRepository.findAccessibleByAccountId(boardViewId, accountId).map(BoardViewMapper::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<BoardView> findAll() {
         return jpaRepository.findAll().stream().map(BoardViewMapper::toDomain).toList();
     }

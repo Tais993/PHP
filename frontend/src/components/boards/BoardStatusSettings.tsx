@@ -1,6 +1,7 @@
+import {useAuth} from '../../providers/AuthContext.ts';
 import {type SubmitEvent, useCallback, useState} from 'react';
 import {ActionIcon, Alert, Button, Group, Modal, Paper, Stack, Text, TextInput, Title} from '@mantine/core';
-import {ApiResponseError, request} from '../../api/request.ts';
+import {ApiResponseError} from '../../api/request.ts';
 import {useAsyncResource} from '../../providers/useAsyncResource.ts';
 import type {TaskDataStatus} from '../types/TaskDataStatus.ts';
 
@@ -18,12 +19,13 @@ export default function BoardStatusSettings({boardId}: { readonly boardId: numbe
     const [action, setAction] = useState<StatusAction | null>(null);
     const [name, setName] = useState('');
     const [error, setError] = useState<string | null>(null);
+    const {request} = useAuth();
     const loadStatuses = useCallback(async (signal: AbortSignal) => {
         const response = await request(`/boards/${boardId}/status`, {cache: 'no-store', signal}, {
             fallbackMessage: 'Could not load statuses.',
         });
         return orderStatuses(await response.json() as TaskDataStatus[]);
-    }, [boardId]);
+    }, [boardId, request]);
     const {data: statuses, loading, error: loadError, updateData} = useAsyncResource(
         `${boardId}:${reloadCount}`, loadStatuses, 'Could not load statuses.',
     );

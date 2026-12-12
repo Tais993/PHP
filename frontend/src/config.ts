@@ -8,8 +8,8 @@ function stripTrailingSlashes(url: string): string {
 
 // Read frontend environment variables here so components share one configuration.
 export const config = Object.freeze({
-    apiBaseUrl: stripTrailingSlashes(import.meta.env.VITE_API_BASE_URL?.trim()
-        || (import.meta.env.DEV ? 'http://localhost:8080/api' : '/api')),
+    apiBaseUrl: stripTrailingSlashes(import.meta.env?.VITE_API_BASE_URL?.trim()
+        || (import.meta.env?.DEV ? 'http://localhost:8080/api' : '/api')),
 });
 
 export function apiUrl(path: string): string {

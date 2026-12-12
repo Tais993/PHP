@@ -43,3 +43,31 @@ export async function request(
 
     throw new ApiResponseError(message, response.status);
 }
+
+export function authenticatedRequest(
+    accessToken: string,
+    expiresAt: number,
+    sessionSignal: AbortSignal,
+    expireSession: () => void,
+): typeof request {
+    return async (path, init, options) => {
+        sessionSignal.throwIfAborted();
+        if (Date.now() >= expiresAt) {
+            expireSession();
+            throw new ApiResponseError('Your session has expired. Sign in again.', 401);
+        }
+
+        const headers = new Headers(init.headers);
+        headers.set('Authorization', `Bearer ${accessToken}`);
+        const signal = init.signal ? AbortSignal.any([init.signal, sessionSignal]) : sessionSignal;
+
+        try {
+            return await request(path, {...init, headers, signal}, options);
+        } catch (error) {
+            if (error instanceof ApiResponseError && error.status === 401) {
+                expireSession();
+            }
+            throw error;
+        }
+    };
+}

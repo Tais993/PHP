@@ -68,7 +68,7 @@ jobs:
           trap 'kill "$backend_pid" "$frontend_pid" 2>/dev/null || true' EXIT
 
           curl --fail --silent --show-error --retry 100 --retry-connrefused --retry-delay 3 --max-time 5 \
-            --output /dev/null http://localhost:8080/api/boards
+            --output /dev/null http://localhost:8080/api/v3/api-docs
           curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 --max-time 5 \
             --output /dev/null http://localhost:5173/
 

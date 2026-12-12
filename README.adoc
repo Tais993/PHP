@@ -135,7 +135,7 @@ Set `AUTH_SIGNING_KEY` in the backend environment to enable registration and log
 
 `POST /api/auth/register` and `POST /api/auth/login` accept an email and password as JSON. Registration requires at least 8 characters, and both endpoints accept passwords up to 1024 characters. Both return the account ID and email with a signed, expiring Bearer access token. The JWT subject is the stable account ID.
 
-Board, task, status, and view requests require an `Authorization: Bearer <access-token>` header. An account can list and edit boards it owns or belongs to, along with their contents. Only the owner can delete a board. Missing and inaccessible board resources return `404`. The current frontend keeps the token in memory until a reload and sends it on board creation. Its other board data calls require the frontend authentication update to work with this API.
+Board, task, status, and view requests require an `Authorization: Bearer <access-token>` header. An account can list and edit boards it owns or belongs to, along with their contents. Only the owner can delete a board. Missing and inaccessible board resources return `404`. The frontend sends the current bearer token on protected API requests. It keeps the session in memory and redirects to sign-in when the session is missing, expires, or receives a `401` from the protected API.
 
 `DELETE /api/auth/account` deletes the account identified by the bearer token and removes its board memberships. It returns `204` on success or `409` while the account still owns boards. Delete those boards before deleting the account.
 

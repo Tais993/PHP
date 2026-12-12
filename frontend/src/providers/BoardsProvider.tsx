@@ -1,24 +1,19 @@
 import {type ReactNode, useCallback, useMemo, useRef} from 'react';
 import type {BoardData} from "../components/types/BoardData.ts";
-import {request} from '../api/request.ts';
 import {type BoardChanges, BoardsContext, type NewBoard} from './BoardsContext.ts';
 import {useAsyncResource} from './useAsyncResource.ts';
 import {useAuth} from './AuthContext.ts';
 
 export function BoardsProvider({children}: { readonly children: ReactNode }) {
-    const {session} = useAuth();
+    const {request} = useAuth();
     const loadBoards = useCallback(async (signal: AbortSignal): Promise<BoardData[]> => {
         const response = await request('/boards', {signal}, {fallbackMessage: 'Could not load boards'});
         return response.json();
-    }, []);
+    }, [request]);
     const {data, loading, error, updateData} = useAsyncResource('boards', loadBoards, 'Could not load boards');
     const pendingBoardSaves = useRef(new Set<number>());
 
     const createBoard = useCallback(async (input: NewBoard): Promise<void> => {
-        if (!session) {
-            throw new Error('Sign in to create a board.');
-        }
-
         // Prevent the initial load from overwriting a newly created board.
         if (loading) {
             throw new Error('Wait until boards have finished loading');
@@ -38,7 +33,6 @@ export function BoardsProvider({children}: { readonly children: ReactNode }) {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                Authorization: `Bearer ${session.accessToken}`,
             },
             body: JSON.stringify({
                 ...input,
@@ -53,7 +47,7 @@ export function BoardsProvider({children}: { readonly children: ReactNode }) {
                 ? current
                 : [...current, createdBoard],
         );
-    }, [session, loading, error, updateData]);
+    }, [request, loading, error, updateData]);
 
     const updateBoard = useCallback(async (boardId: number, changes: BoardChanges): Promise<void> => {
         const pending = pendingBoardSaves.current;
@@ -78,7 +72,7 @@ export function BoardsProvider({children}: { readonly children: ReactNode }) {
         } finally {
             pending.delete(boardId);
         }
-    }, [updateData]);
+    }, [request, updateData]);
 
     const value = useMemo(() => ({boards: data ?? [], loading, error, createBoard, updateBoard}),
         [data, loading, error, createBoard, updateBoard]);

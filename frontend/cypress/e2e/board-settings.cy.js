@@ -1,4 +1,4 @@
-import {createBoardFixture, createTask} from '../support/board-fixtures.js';
+import {createBoardFixture} from '../support/board-fixtures.js';
 
 const titleInput = '[data-cy="board-settings-title"]';
 const descriptionInput = '[data-cy="board-settings-description"]';
@@ -19,6 +19,7 @@ function expectStatusOrder(names) {
 
 describe('Board settings', () => {
     const boardFixture = createBoardFixture('Board settings test board');
+    const {createTask} = boardFixture;
     let board;
     let backlogId;
 
@@ -26,7 +27,7 @@ describe('Board settings', () => {
         board = undefined;
         return boardFixture.create().then(createdBoard => {
             board = createdBoard;
-            return cy.request(`${Cypress.expose('apiBaseUrl')}/boards/${board.id}/status`).its('body');
+            return boardFixture.request('GET', `/boards/${board.id}/status`).its('body');
         }).then(statuses => {
             backlogId = statuses.find(({name}) => name === 'Backlog').id;
         });
@@ -39,14 +40,14 @@ describe('Board settings', () => {
     }
 
     function visitSettings() {
-        cy.visit(`/boards/${board.id}/settings`);
+        boardFixture.visit(`/boards/${board.id}/settings`);
     }
 
     it('edits board details, updates navigation, and keeps the changes after reload', () => {
         const updatedTitle = 'Renamed board';
         const description = 'Planning notes for this board.';
         cy.intercept('PATCH', `**/boards/${board.id}`).as('saveBoard');
-        cy.visit(`/boards/${board.id}`);
+        boardFixture.visit(`/boards/${board.id}`);
         cy.get('[data-cy="board-settings-link"]').click();
         cy.location('pathname').should('eq', `/boards/${board.id}/settings`);
         cy.get(titleInput).should('have.value', board.title);
@@ -65,13 +66,13 @@ describe('Board settings', () => {
         cy.get('[data-cy="back-to-board"]').click();
         cy.get(`[data-cy="board-link"][data-board-id="${board.id}"]`).should('be.visible').and('have.text', updatedTitle);
         cy.get('[data-cy="board-settings-link"]').click();
-        cy.reload();
+        boardFixture.reload();
         cy.get(titleInput).should('have.value', updatedTitle);
         cy.get(descriptionInput).should('have.value', description).clear();
         saveButton().click();
         cy.wait('@saveBoard').its('request.body').should('deep.equal', {description: ''});
         cy.get('[data-cy="board-settings-saved"]').should('be.visible').and('have.text', 'Board settings saved.');
-        cy.reload();
+        boardFixture.reload();
         cy.get(descriptionInput).should('have.value', '');
     });
 
@@ -80,7 +81,7 @@ describe('Board settings', () => {
             statusCode: 400,
             body: {detail: 'The board title was rejected.'},
         }).as('rejectedSave');
-        cy.visit(`/boards/${board.id}/settings`);
+        boardFixture.visit(`/boards/${board.id}/settings`);
 
         cy.get(titleInput).clear().type(' ');
         cy.get('[data-cy="board-title-error"]').should('be.visible').and('have.text', 'Enter a board title');
@@ -133,7 +134,7 @@ describe('Board settings', () => {
                 expect(request.body.statusIds).to.have.length(5);
                 expect(request.body.statusIds[3]).to.equal(statusId);
             });
-            cy.reload();
+            boardFixture.reload();
             expectStatusOrder(['Backlog', 'To Do', 'In Progress', 'Ready for review', 'Done']);
 
             statusRow(statusId).find('[data-cy="delete-status"]').click();
@@ -152,10 +153,9 @@ describe('Board settings', () => {
     });
 
     it('retries a failed status load and adds the first status to an empty board', () => {
-        const apiBaseUrl = Cypress.expose('apiBaseUrl');
         let failStatusLoad = true;
-        cy.request(`${apiBaseUrl}/boards/${board.id}/status`).its('body').each(({id}) => {
-            cy.request('DELETE', `${apiBaseUrl}/board-status/${id}`).its('status').should('eq', 204);
+        boardFixture.request('GET', `/boards/${board.id}/status`).its('body').each(({id}) => {
+            boardFixture.request('DELETE', `/board-status/${id}`).its('status').should('eq', 204);
         });
         cy.intercept('GET', `**/boards/${board.id}/status`, request => {
             if (failStatusLoad) request.reply({delay: 800, statusCode: 503});
@@ -200,11 +200,10 @@ describe('Board settings', () => {
     });
 
     it('reloads the list when a status is deleted while its rename dialog is open', () => {
-        const apiBaseUrl = Cypress.expose('apiBaseUrl');
         cy.intercept('PATCH', '**/board-status/*').as('renameDeletedStatus');
         visitSettings();
         statusRow(backlogId).find('[data-cy="rename-status"]').click();
-        cy.request('DELETE', `${apiBaseUrl}/board-status/${backlogId}`);
+        boardFixture.request('DELETE', `/board-status/${backlogId}`);
         cy.get(statusName).clear().type('Intake');
         cy.get(saveStatus).click();
         cy.wait('@renameDeletedStatus').its('response.statusCode').should('eq', 404);
@@ -218,7 +217,7 @@ describe('Board settings', () => {
         cy.intercept('PUT', '**/status-order').as('saveOrder');
         visitSettings();
         expectStatusOrder(defaults);
-        cy.request('POST', `${Cypress.expose('apiBaseUrl')}/board-status`, {
+        boardFixture.request('POST', '/board-status', {
             boardId: board.id,
             name: 'New status',
             position: 1,

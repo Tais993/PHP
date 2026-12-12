@@ -1,20 +1,11 @@
 import {type ReactNode, useCallback, useRef, useSyncExternalStore} from 'react';
-import {ApiResponseError, request} from '../api/request.ts';
+import {ApiResponseError} from '../api/request.ts';
+import type {request as apiRequest} from '../api/request.ts';
+import {useAuth} from './AuthContext.ts';
 import type {BoardViewData, FilterRule, ViewSorting} from '../components/types/BoardViewData.ts';
 import {BoardViewsContext, type NewBoardView} from './BoardViewsContext.ts';
 import {useAsyncResource} from './useAsyncResource.ts';
-import {
-    beginBoardViewMutation,
-    finishBoardViewMutation,
-    getBoardViewMutationStatus,
-    getSettingsRevision,
-    getViewSettings,
-    hasUnsettledViewSettings,
-    initialSettings,
-    subscribeToViewSettings,
-    updateViewSettings,
-    waitForBoardViewMutation,
-} from './boardViewSettings.ts';
+import {getViewSettingsStore, initialSettings} from './boardViewSettings.ts';
 
 type BoardViewsResult = {
     data: BoardViewData[];
@@ -30,7 +21,7 @@ function readBoardListRevision(revisions: Map<number, number>, boardId: number) 
     return revisions.get(boardId) ?? 0;
 }
 
-async function fetchBoardViews(targetBoardId: number) {
+async function fetchBoardViews(request: typeof apiRequest, targetBoardId: number) {
     const response = await request(`/boards/${targetBoardId}/views`, {
         cache: 'no-store',
         signal: AbortSignal.timeout(5_000),
@@ -50,6 +41,11 @@ export function BoardViewsProvider({
     readonly boardViewId?: number;
     readonly children: ReactNode;
 }) {
+    const {request} = useAuth();
+    const {
+        beginBoardViewMutation, finishBoardViewMutation, getBoardViewMutationStatus, getSettingsRevision,
+        getViewSettings, hasUnsettledViewSettings, subscribeToViewSettings, updateViewSettings, waitForBoardViewMutation,
+    } = getViewSettingsStore(request);
     const boardListRevisions = useRef(new Map<number, number>());
     function invalidateBoardListReads(targetBoardId: number) {
         boardListRevisions.current.set(
@@ -71,7 +67,7 @@ export function BoardViewsProvider({
                 return {data, implicitSelectedViewId: data[0]?.id ?? null, settingsRevisionAtRead};
             }
         }
-    }, [boardId]);
+    }, [boardId, request, waitForBoardViewMutation, getSettingsRevision]);
 
     const {data: currentResult, loading, error: loadError, updateData} = useAsyncResource(
         String(boardId), loadBoardViews, 'Could not load board views',
@@ -118,7 +114,7 @@ export function BoardViewsProvider({
 
     async function recoverUncertainMutation(targetBoardId: number, errorMessage: string) {
         try {
-            const data = await fetchBoardViews(targetBoardId);
+            const data = await fetchBoardViews(request, targetBoardId);
             applyBoardViews(targetBoardId, data);
             finishBoardViewMutation(targetBoardId, {error: errorMessage});
             return true;
@@ -140,7 +136,7 @@ export function BoardViewsProvider({
 
         invalidateBoardListReads(boardId);
         try {
-            const data = await fetchBoardViews(boardId);
+            const data = await fetchBoardViews(request, boardId);
             applyBoardViews(boardId, data);
             finishBoardViewMutation(boardId);
             return true;

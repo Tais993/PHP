@@ -23,6 +23,7 @@ export function BoardIndex() {
 
 export default function BoardPage() {
     const {boardId, boardViewId, taskId} = useParams();
+    const boards = useContext(BoardsContext);
 
     if (!boardId || !/^[1-9]\d*$/.test(boardId)) {
         return <p>Invalid board ID.</p>;
@@ -34,6 +35,16 @@ export default function BoardPage() {
 
     if (taskId !== undefined && (!/^[1-9]\d*$/.test(taskId) || !Number.isSafeInteger(Number(taskId)))) {
         return <p>Invalid task ID.</p>;
+    }
+
+    if (!boards || boards.loading) {
+        return null;
+    }
+    if (boards.error) {
+        return <p role="alert">{boards.error}</p>;
+    }
+    if (!boards.boards.some(board => board.id === Number(boardId))) {
+        return <p role="alert">Board not found.</p>;
     }
 
     const boardPath = boardViewId === undefined ? `/boards/${boardId}` : `/boards/${boardId}/views/${boardViewId}`;

@@ -1,5 +1,6 @@
+import {useAuth} from './AuthContext.ts';
 import {type ReactNode, useCallback, useContext, useMemo, useRef, useState} from 'react';
-import {ApiResponseError, request} from '../api/request.ts';
+import {ApiResponseError} from '../api/request.ts';
 import {BoardViewsContext} from './BoardViewsContext.ts';
 import type {TaskData} from '../components/types/TaskData.ts';
 import type {TaskViewData} from '../components/types/TaskViewData.ts';
@@ -16,6 +17,7 @@ export function TasksProvider({
     readonly children: ReactNode;
 }) {
 
+    const {request} = useAuth();
     const [reloadCount, setReloadCount] = useState(0);
     const [statusOrderPending, setStatusOrderPending] = useState(false);
     const [statusOrderError, setStatusOrderError] = useState<string | null>(null);
@@ -38,7 +40,7 @@ export function TasksProvider({
             fallbackMessage: 'Could not load tasks',
         });
         return response.json();
-    }, [boardId, selectedViewId]);
+    }, [boardId, selectedViewId, request]);
     const {data: tasks, loading, error} = useAsyncResource(
         selectedViewId === null ? null : requestKey, loadTasks, 'Could not load tasks',
     );
@@ -77,7 +79,7 @@ export function TasksProvider({
 
         // Reload groups and task ordering from the selected view after saving.
         setReloadCount(current => current + 1);
-    }, [selectedViewId, loading, error, boardId]);
+    }, [selectedViewId, loading, error, boardId, request]);
 
     const updateTask = useCallback(async (taskId: number, changes: TaskChanges): Promise<TaskData> => {
         const previousSave = getPendingTaskSave(taskId);
@@ -110,7 +112,7 @@ export function TasksProvider({
                 pendingTaskSaves.current.delete(taskId);
             }
         }
-    }, [getPendingTaskSave]);
+    }, [getPendingTaskSave, request]);
 
     const moveTask = useCallback(async (taskId: number, statusId: number | null): Promise<void> => {
         if (selectedViewId === null) {
@@ -146,7 +148,7 @@ export function TasksProvider({
             setReloadCount(current => current + 1);
             setStatusOrderPending(false);
         }
-    }, [boardId, tasks, loading, error]);
+    }, [boardId, tasks, loading, error, request]);
 
     const value = useMemo(() => ({
         tasks, loading, error, createTask, updateTask, getPendingTaskSave, moveTask,

@@ -1,5 +1,6 @@
+import {useAuth} from '../providers/AuthContext.ts';
 import {useContext, useEffect, useRef, useState} from 'react';
-import {ApiResponseError, request} from '../api/request.ts';
+import {ApiResponseError} from '../api/request.ts';
 import type {TaskData} from '../components/types/TaskData.ts';
 import {type TaskChanges, TasksContext} from '../providers/TasksContext.ts';
 
@@ -8,6 +9,7 @@ type TaskDetailsSession = {
 };
 
 export function useTaskDetails(boardId: number, taskId: number) {
+    const {request} = useAuth();
     const tasksContext = useContext(TasksContext);
     if (!tasksContext) {
         throw new Error('useTaskDetails must be inside TasksProvider');
@@ -68,7 +70,7 @@ export function useTaskDetails(boardId: number, taskId: number) {
             session.current = null;
             current.read?.abort();
         };
-    }, [boardId, taskId, getPendingTaskSave]);
+    }, [boardId, taskId, getPendingTaskSave, request]);
 
     async function save(changes: TaskChanges) {
         const current = session.current;

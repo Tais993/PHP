@@ -17,7 +17,7 @@ export default function TopBar() {
             >
                 <Group gap="xs" wrap="nowrap">
                     {/*It shouldnt look like a button, it should kinda be the "logo" at the top left that also links to the home page*/}
-                    <Button variant={"subtle"} color="gray" fw={700} visibleFrom="sm" component="a" href="/">
+                    <Button variant={"subtle"} color="gray" fw={700} visibleFrom="sm" component={Link} to="/">
                         My homepage
                     </Button>
 
@@ -55,27 +55,7 @@ export default function TopBar() {
                                 Sign out
                             </Button>
                         </>
-                    ) : (
-                        <>
-                            <Group gap="xs" wrap="nowrap" visibleFrom="sm">
-                                <Button variant="subtle" component={Link} to="/login" data-cy="sign-in">
-                                    Sign in
-                                </Button>
-                                <Button variant="subtle" component={Link} to="/register" data-cy="create-account">
-                                    Create account
-                                </Button>
-                            </Group>
-                            <Menu position="bottom-end">
-                                <Menu.Target>
-                                    <Button variant="subtle" hiddenFrom="sm" px="xs" data-cy="account-menu">Account</Button>
-                                </Menu.Target>
-                                <Menu.Dropdown>
-                                    <Menu.Item component={Link} to="/login" data-cy="account-menu-sign-in">Sign in</Menu.Item>
-                                    <Menu.Item component={Link} to="/register">Create account</Menu.Item>
-                                </Menu.Dropdown>
-                            </Menu>
-                        </>
-                    )}
+                    ) : null}
                     <AddBoardButton/>
                 </Group>
             </Group>

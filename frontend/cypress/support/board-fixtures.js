@@ -55,7 +55,6 @@ export function createBoardFixture(titlePrefix) {
   function reload() {
     return cy.location('pathname').then(path => {
       cy.reload();
-      signIn();
       return cy.location('pathname').should('eq', path);
     });
   }

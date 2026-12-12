@@ -12,6 +12,7 @@ import nl.tijsbeek.interfaces.services.BoardService;
 import nl.tijsbeek.interfaces.services.FieldUpdate;
 import nl.tijsbeek.results.AccessibleBoard;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +40,7 @@ public class BoardServiceImpl implements BoardService {
     }
 
     @Override
+    @Transactional
     public AccessibleBoard createBoard(long accountId, String title, String description) {
         Board savedBoard = boardRepository.save(new Board(null, title, description));
 
@@ -50,16 +52,19 @@ public class BoardServiceImpl implements BoardService {
     }
 
     @Override
+    @Transactional
     public Optional<AccessibleBoard> getBoard(long accountId, long id) {
         return boardRepository.findAccessibleByAccountId(id, accountId);
     }
 
     @Override
+    @Transactional
     public List<AccessibleBoard> getAllBoards(long accountId) {
         return boardRepository.findAllAccessibleByAccountId(accountId);
     }
 
     @Override
+    @Transactional
     public AccessibleBoard updateBoard(long accountId, long id, FieldUpdate<String> title, FieldUpdate<String> description) {
         BoardRole role = access.requireEdit(accountId, id);
         Board board = boardRepository.findById(id).orElseThrow(() -> new BoardNotFoundException(id));
@@ -75,6 +80,7 @@ public class BoardServiceImpl implements BoardService {
     }
 
     @Override
+    @Transactional
     public void deleteBoard(long accountId, long id) {
         access.requireOwnership(accountId, id);
         boardRepository.deleteById(id);

@@ -26,7 +26,6 @@ public class TaskController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public TaskResponse create(@AuthenticationPrincipal Long accountId, @RequestBody CreateTaskRequest request) {
-        // TODO make this use a domain object instead?
         return TaskResponse.fromDomain(taskService.createTask(
                 accountId, request.title(), request.boardId(), request.description(), request.statusId()));
     }

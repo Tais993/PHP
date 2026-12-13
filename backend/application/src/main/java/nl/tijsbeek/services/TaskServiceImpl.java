@@ -60,8 +60,7 @@ public class TaskServiceImpl implements TaskService {
     @Transactional
     @Override
     public void deleteTask(long accountId, long id) {
-        Task task = getTask(accountId, id).orElseThrow(() -> new TaskNotFoundException(id));
-        access.requireEdit(accountId, task.getBoardId());
+        requireEditableTask(accountId, id);
         taskRepository.deleteById(id);
     }
 
@@ -105,9 +104,7 @@ public class TaskServiceImpl implements TaskService {
             FieldUpdate<LocalDateTime> dueDate,
             FieldUpdate<Long> statusId
     ) {
-        Task task = getTask(accountId, taskId)
-                .orElseThrow(() -> new TaskNotFoundException(taskId));
-        access.requireEdit(accountId, task.getBoardId());
+        Task task = requireEditableTask(accountId, taskId);
 
         if (title.supplied()) {
             task.setTitle(title.value());
@@ -134,5 +131,12 @@ public class TaskServiceImpl implements TaskService {
         }
 
         return taskRepository.save(task);
+    }
+
+    private Task requireEditableTask(long accountId, long taskId) {
+        Task task = taskRepository.findAccessibleByAccountId(taskId, accountId)
+                .orElseThrow(() -> new TaskNotFoundException(taskId));
+        access.requireEdit(accountId, task.getBoardId());
+        return task;
     }
 }

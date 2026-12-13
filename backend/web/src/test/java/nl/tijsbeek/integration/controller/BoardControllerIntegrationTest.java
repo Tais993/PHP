@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @IntegrationTest
 @AutoConfigureMockMvc
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
-public class BoardControllerIntegrationTest extends IntegrationTestBase {
+class BoardControllerIntegrationTest extends IntegrationTestBase {
 
     private final MockMvc mockMvc;
     private final ObjectMapper objectMapper;
@@ -52,7 +52,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    public void getFakeBoard_ReturnsNotFound() throws Exception {
+    void getFakeBoard_ReturnsNotFound() throws Exception {
         // Act & Assert
         expectProblem(performAsOwner(mockMvc, get("/boards/{id}", 0L)), HttpStatus.NOT_FOUND);
     }
@@ -196,7 +196,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    public void createBoard_ThenDeleteBoard_GetReturnsNotFound() throws Exception {
+    void createBoard_ThenDeleteBoard_GetReturnsNotFound() throws Exception {
         // Arrange
         CreateBoardRequest request = new CreateBoardRequest(
                 "BoardOne",
@@ -230,7 +230,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    public void createBoard_ThenGetById_ReturnsBoard() throws Exception {
+    void createBoard_ThenGetById_ReturnsBoard() throws Exception {
         // Arrange
         CreateBoardRequest request = new CreateBoardRequest(
                 "BoardOne",
@@ -265,7 +265,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
 
 
     @Test
-    public void createBoards_ThenGetAll_ReturnsBoards() throws Exception {
+    void createBoards_ThenGetAll_ReturnsBoards() throws Exception {
         // Arrange
         CreateBoardRequest request1 = new CreateBoardRequest(
                 "BoardOne",
@@ -313,7 +313,7 @@ public class BoardControllerIntegrationTest extends IntegrationTestBase {
 
     // create boards, add tasks for boards, get tasks and verify or its the right baord
     @Test
-    public void createBoards_AddTasks_ReturnsTasksOfSameBoard() throws Exception {
+    void createBoards_AddTasks_ReturnsTasksOfSameBoard() throws Exception {
         // Arrange
         CreateBoardRequest requestBoardOne = new CreateBoardRequest(
                 "BoardOne",

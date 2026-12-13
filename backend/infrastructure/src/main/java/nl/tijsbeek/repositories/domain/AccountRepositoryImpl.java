@@ -38,17 +38,21 @@ public class AccountRepositoryImpl implements AccountRepository {
     @Override
     @Transactional(readOnly = true)
     public Optional<Account> findByEmail(String email) {
-        return jpaRepository.findByEmail(Account.normalizeEmail(email))
-                .map(AccountMapper::toDomain);
+        return lookupByEmail(email);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<Account> findByCredentials(String email, String password) {
-        Optional<Account> account = findByEmail(email);
+        Optional<Account> account = lookupByEmail(email);
         // Perform the same password hashing work for an unknown email.
         String passwordHash = account.map(Account::getPasswordHash).orElse(missingAccountHash);
         return passwordHasher.matches(password, passwordHash) ? account : Optional.empty();
+    }
+
+    private Optional<Account> lookupByEmail(String email) {
+        return jpaRepository.findByEmail(Account.normalizeEmail(email))
+                .map(AccountMapper::toDomain);
     }
 
     @Override

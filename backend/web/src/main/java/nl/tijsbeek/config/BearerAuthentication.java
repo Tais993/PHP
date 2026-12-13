@@ -43,7 +43,7 @@ public class BearerAuthentication {
             }
 
             return accountId;
-        } catch (JwtException | NumberFormatException exception) {
+        } catch (JwtException | NumberFormatException _) {
             throw unauthorized();
         }
     }

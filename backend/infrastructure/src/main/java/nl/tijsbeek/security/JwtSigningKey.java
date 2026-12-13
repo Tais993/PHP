@@ -10,7 +10,7 @@ public final class JwtSigningKey {
         byte[] key;
         try {
             key = Base64.getDecoder().decode(signingKey.strip());
-        } catch (IllegalArgumentException exception) {
+        } catch (IllegalArgumentException _) {
             throw invalidSigningKey();
         }
 

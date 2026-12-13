@@ -56,9 +56,10 @@ public class SecurityConfig {
             objectMapper.writeValue(response.getOutputStream(), problem);
         };
 
-        // This API authenticates with an explicit Authorization header and does not use a session or cookies.
         return http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
+                // Protected requests require an explicit bearer header. Login and registration return tokens in JSON.
+                // Revisit CSRF protection if this chain starts accepting credentials that browsers send automatically.
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .logout(AbstractHttpConfigurer::disable)

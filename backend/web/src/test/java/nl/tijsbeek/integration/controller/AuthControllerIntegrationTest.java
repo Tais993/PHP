@@ -196,6 +196,8 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
         String body = response
                 .andExpect(status().is(statusCode))
                 .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                .andExpect(result -> assertThat(result.getRequest().getSession(false)).isNull())
                 .andExpect(jsonPath("$.account.email").value(EMAIL))
                 .andExpect(jsonPath("$.account.password").doesNotExist())
                 .andExpect(jsonPath("$.account.passwordHash").doesNotExist())

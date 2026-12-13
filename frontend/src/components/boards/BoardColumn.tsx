@@ -36,6 +36,7 @@ export default function BoardColumn({
                                     }: Readonly<BoardColumnProps>) {
     const canDragStatus = id !== null && canReorderStatuses;
     const statusDropTarget = statusDrag.dropTarget?.id === id ? statusDrag.dropTarget : null;
+    const statusDropShadowOffset = statusDropTarget?.side === 'before' ? '2px' : '-2px';
 
     return (
         <Paper
@@ -70,7 +71,7 @@ export default function BoardColumn({
                 flexDirection: 'column',
                 opacity: id !== null && statusDrag.draggedId === id ? 0.5 : 1,
                 boxShadow: statusDropTarget
-                    ? `inset ${statusDropTarget.side === 'before' ? '2px' : '-2px'} 0 var(--mantine-color-blue-6)`
+                    ? `inset ${statusDropShadowOffset} 0 var(--mantine-color-blue-6)`
                     : undefined,
             }}
         >

@@ -5,6 +5,7 @@ import org.jspecify.annotations.NonNull;
 import java.util.List;
 
 public class EntityDefaults {
+    private EntityDefaults() {}
 
     public static @NonNull BoardView defaultBoardView(long boardId) {
         return new BoardView(boardId, "Default", BoardView.ViewType.BOARD,

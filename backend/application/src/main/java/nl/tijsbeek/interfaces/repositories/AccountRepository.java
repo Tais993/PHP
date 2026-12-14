@@ -8,6 +8,8 @@ public interface AccountRepository {
 
     boolean existsById(long id);
 
+    Optional<Account> findById(long id);
+
     Optional<Account> findByEmail(String email);
 
     Optional<Account> findByCredentials(String email, String password);

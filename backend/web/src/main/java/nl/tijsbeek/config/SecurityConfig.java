@@ -22,6 +22,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -44,6 +45,7 @@ public class SecurityConfig {
         RequestMatcher publicRoutes = new OrRequestMatcher(
                 paths.matcher(HttpMethod.POST, "/auth/register"),
                 paths.matcher(HttpMethod.POST, "/auth/login"),
+                paths.matcher(HttpMethod.POST, "/auth/github/exchange"),
                 paths.matcher(HttpMethod.GET, "/swagger-ui.html"),
                 paths.matcher(HttpMethod.GET, "/swagger-ui/**"),
                 paths.matcher(HttpMethod.GET, "/v3/api-docs/**"),
@@ -62,6 +64,7 @@ public class SecurityConfig {
                 // Revisit CSRF protection if this chain starts accepting credentials that browsers send automatically.
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .securityContext(context -> context.securityContextRepository(new NullSecurityContextRepository()))
                 .logout(AbstractHttpConfigurer::disable)
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized))
                 .authorizeHttpRequests(requests -> requests

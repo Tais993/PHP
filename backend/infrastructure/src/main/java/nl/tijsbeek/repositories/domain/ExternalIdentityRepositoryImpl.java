@@ -4,9 +4,11 @@ import jakarta.persistence.EntityManager;
 import nl.tijsbeek.entities.ExternalIdentity;
 import nl.tijsbeek.entities.ExternalIdentityJPA;
 import nl.tijsbeek.entities.ExternalIdentityProvider;
+import nl.tijsbeek.exceptions.ExternalIdentityConflictException;
 import nl.tijsbeek.interfaces.repositories.ExternalIdentityRepository;
 import nl.tijsbeek.mapper.ExternalIdentityMapper;
 import nl.tijsbeek.repositories.jpa.ExternalIdentityJpaRepository;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,7 +34,15 @@ public class ExternalIdentityRepositoryImpl implements ExternalIdentityRepositor
     @Override
     @Transactional
     public void add(ExternalIdentity identity) {
-        entityManager.persist(ExternalIdentityMapper.toJpa(identity));
-        entityManager.flush();
+        try {
+            entityManager.persist(ExternalIdentityMapper.toJpa(identity));
+            entityManager.flush();
+
+        } catch (ConstraintViolationException exception) {
+            if ("account_identity_pkey".equals(exception.getConstraintName())) {
+                throw new ExternalIdentityConflictException(exception);
+            }
+            throw exception;
+        }
     }
 }

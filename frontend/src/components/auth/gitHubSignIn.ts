@@ -23,10 +23,17 @@ export function takeGitHubSignIn() {
         sessionStorage.removeItem(storageKey);
         if (!stored) return null;
 
-        const attempt = JSON.parse(stored);
-        if (!Number.isFinite(attempt?.expiresAt) || attempt.expiresAt <= Date.now()) return null;
+        const attempt: unknown = JSON.parse(stored);
+        if (typeof attempt !== 'object' || attempt === null || !('expiresAt' in attempt)
+            || typeof attempt.expiresAt !== 'number' || !Number.isFinite(attempt.expiresAt)
+            || attempt.expiresAt <= Date.now()) {
+            return null;
+        }
 
-        return {returnTo: safeReturnPath(attempt.returnTo), registering: attempt.registering === true};
+        return {
+            returnTo: safeReturnPath('returnTo' in attempt ? attempt.returnTo : undefined),
+            registering: 'registering' in attempt && attempt.registering === true,
+        };
     } catch {
         return null;
     }

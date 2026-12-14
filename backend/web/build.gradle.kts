@@ -58,12 +58,23 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
     systemProperty("spring.profiles.active", "local")
 }
 
+val e2e by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().runtimeClasspath
+}
+
+val e2eBootJar by tasks.registering(org.springframework.boot.gradle.tasks.bundling.BootJar::class) {
+    archiveClassifier.set("e2e")
+    mainClass.set("nl.tijsbeek.e2e.E2eApplication")
+    targetJavaVersion.set(provider { java.targetCompatibility })
+    classpath(sourceSets.main.get().output, configurations.named("productionRuntimeClasspath"), e2e.output)
+}
+
 tasks.register<Sync>("prepareE2eBackend") {
     group = "verification"
     description = "Stages the application and JaCoCo agent for end-to-end coverage."
     into(layout.buildDirectory.dir("e2e"))
 
-    from(tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar")) {
+    from(e2eBootJar) {
         rename { "application.jar" }
     }
     from({

@@ -384,6 +384,13 @@ Reports are generated in:
 * `backend/build/reports/jacoco/unit/html/`
 * `backend/build/reports/jacoco/integration/html/`
 
+=== Browser Tests
+
+Cypress runs the frontend against PostgreSQL and the backend staged by `./gradlew :web:prepareE2eBackend`.
+Start `backend/web/build/e2e/application.jar` with the database and signing settings used in `.github/workflows/e2e-tests.yml`, then run `npx --no-install cypress run --e2e` from `frontend/` with the Vite dev server running.
+Cypress starts a loopback GitHub provider on port 9001 for OAuth scenarios. Use the same `E2E_GITHUB_PROVIDER_PORT` in both processes to change the port.
+When using custom backend or frontend ports, set `GITHUB_OAUTH_REDIRECT_URI` and `GITHUB_OAUTH_FRONTEND_CALLBACK_URI` to match.
+
 == Continuous Integration & Workflows
 
 GitHub Actions workflows in `.github/workflows/` manage CI/CD:

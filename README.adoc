@@ -169,7 +169,7 @@ Board, task, status, and view requests require an `Authorization: Bearer <access
 . Set `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET` and `AUTH_SIGNING_KEY` in the backend environment. Set `GITHUB_OAUTH_FRONTEND_CALLBACK_URI` to your frontend's `/auth/github/callback` route and add the frontend origin to `FRONTEND_ORIGINS`.
 . For production, use HTTPS for both callback URLs and set `SERVER_SERVLET_SESSION_COOKIE_SECURE=true`. The transient OAuth session and handoff tickets are held in memory. In a deployment with multiple backend instances, route the OAuth start, callback and exchange to the same instance.
 
-The browser starts at `GET /api/oauth2/authorization/github`. GitHub returns to the backend callback, which redirects to the configured frontend URL with `#ticket=<ticket>`. The frontend posts `{"ticket":"<ticket>"}` as JSON to `POST /api/auth/github/exchange` to receive the same bearer session as password login. The ticket expires after 60 seconds and can be used once.
+By default, the browser starts at `GET /api/oauth2/authorization/github`. If you change `GITHUB_OAUTH_AUTHORIZATION_BASE_PATH`, set `VITE_GITHUB_OAUTH_AUTHORIZATION_BASE_PATH` to the same value before building the frontend. GitHub returns to the backend callback, which redirects to the configured frontend URL with `#ticket=<ticket>`. The frontend posts `{"ticket":"<ticket>"}` as JSON to `POST /api/auth/github/exchange` to receive the same bearer session as password login. The ticket expires after 60 seconds and can be used once.
 
 First-time sign-in requires a verified primary GitHub email. When that email belongs to an existing account, use the account's original sign-in method. Returning users are recognized by their GitHub user ID.
 
@@ -203,6 +203,10 @@ Frontend configuration is centralised in `frontend/src/config.ts`. Copy `fronten
 |`VITE_API_BASE_URL`
 |Public backend API base URL, including the `/api` prefix.
 |`http://localhost:8080/api` (dev) / `/api` (prod)
+
+|`VITE_GITHUB_OAUTH_AUTHORIZATION_BASE_PATH`
+|GitHub OAuth authorization base path. Use the same value as the backend.
+|`/oauth2/authorization`
 |===
 
 NOTE: `VITE_` variables are embedded into static assets during build time (`npm run build`). Changing the API URL for production requires rebuilding the frontend.

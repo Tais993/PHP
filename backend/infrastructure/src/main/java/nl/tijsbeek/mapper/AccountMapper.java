@@ -7,7 +7,11 @@ public class AccountMapper {
     private AccountMapper() {}
 
     public static Account toDomain(AccountJPA entity) {
-        return new Account(entity.getId(), entity.getEmail(), entity.getPasswordHash());
+        if (entity.getPasswordHash() == null) {
+            return Account.withoutPassword(entity.getId(), entity.getEmail());
+        } else {
+            return new Account(entity.getId(), entity.getEmail(), entity.getPasswordHash());
+        }
     }
 
     public static AccountJPA toJpa(Account account) {

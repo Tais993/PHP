@@ -44,8 +44,9 @@ public class AccountRepositoryImpl implements AccountRepository {
     @Override
     @Transactional(readOnly = true)
     public Optional<Account> findByCredentials(String email, String password) {
-        Optional<Account> account = lookupByEmail(email);
-        // Perform the same password hashing work for an unknown email.
+        Optional<Account> account = lookupByEmail(email)
+                .filter(candidate -> candidate.getPasswordHash() != null);
+
         String passwordHash = account.map(Account::getPasswordHash).orElse(missingAccountHash);
         return passwordHasher.matches(password, passwordHash) ? account : Optional.empty();
     }
@@ -76,6 +77,7 @@ public class AccountRepositoryImpl implements AccountRepository {
             jpaRepository.removeNonOwnerMemberships(id);
             jpaRepository.deleteById(id);
             jpaRepository.flush();
+
         } catch (DataIntegrityViolationException exception) {
             if (exception.getCause() instanceof ConstraintViolationException violation
                     && BOARD_OWNER_CONSTRAINT.equals(violation.getConstraintName())) {

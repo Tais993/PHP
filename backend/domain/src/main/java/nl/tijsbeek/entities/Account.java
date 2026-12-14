@@ -1,6 +1,7 @@
 package nl.tijsbeek.entities;
 
 import nl.tijsbeek.exceptions.DomainValidationException;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
 
@@ -18,6 +19,16 @@ public class Account {
             throw new DomainValidationException("password", "An encoded password is required");
         }
         this.passwordHash = passwordHash;
+    }
+
+    private Account(Long id, String email) {
+        this.id = id;
+        this.email = normalizeEmail(email);
+        this.passwordHash = null;
+    }
+
+    public static Account withoutPassword(Long id, String email) {
+        return new Account(id, email);
     }
 
     public static String normalizeEmail(String email) {
@@ -40,7 +51,7 @@ public class Account {
         return email;
     }
 
-    public String getPasswordHash() {
+    public @Nullable String getPasswordHash() {
         return passwordHash;
     }
 }

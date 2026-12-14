@@ -69,5 +69,6 @@ replay_pid*
 /.docs/build/
 /.docs/modules/ROOT/images/diagrams/
 
+/.junie/
 
 **/node_modules/

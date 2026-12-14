@@ -39,6 +39,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -66,6 +68,7 @@ class GitHubAuthIntegrationTest extends IntegrationTestBase {
             """;
 
     private static final AtomicReference<String> EMAILS = new AtomicReference<>();
+    private static final AtomicReference<String> SECOND_EMAIL_PAGE = new AtomicReference<>();
     private static final AtomicReference<String> TOKEN_REQUEST = new AtomicReference<>();
     private static final AtomicInteger EMAIL_REQUESTS = new AtomicInteger();
     private static HttpServer provider;
@@ -97,7 +100,15 @@ class GitHubAuthIntegrationTest extends IntegrationTestBase {
                 """));
         provider.createContext("/user/emails", exchange -> {
             EMAIL_REQUESTS.incrementAndGet();
-            providerResource(exchange, EMAILS.get());
+            String page = UriComponentsBuilder.fromUri(exchange.getRequestURI()).build().getQueryParams()
+                    .getFirst("page");
+            if ("1".equals(page)) {
+                providerResource(exchange, EMAILS.get());
+            } else if ("2".equals(page)) {
+                providerResource(exchange, SECOND_EMAIL_PAGE.get());
+            } else {
+                json(exchange, 400, "{}");
+            }
         });
         provider.start();
         String base = "http://127.0.0.1:" + provider.getAddress().getPort();
@@ -117,6 +128,7 @@ class GitHubAuthIntegrationTest extends IntegrationTestBase {
     @BeforeEach
     void resetProvider() {
         EMAILS.set(VERIFIED_EMAIL);
+        SECOND_EMAIL_PAGE.set("[]");
         EMAIL_REQUESTS.set(0);
         TOKEN_REQUEST.set(null);
     }
@@ -149,6 +161,10 @@ class GitHubAuthIntegrationTest extends IntegrationTestBase {
             """
                     [{"email":"ada@example.com","primary":true,"verified":false},
                      {"email":"other@example.com","primary":false,"verified":true}]
+                    """,
+            """
+                    [{"email":null,"primary":true,"verified":true},
+                     {"email":" ","primary":true,"verified":true}]
                     """
     })
     void requiresVerifiedPrimaryEmailForNewIdentity(String emails) throws Exception {
@@ -156,6 +172,29 @@ class GitHubAuthIntegrationTest extends IntegrationTestBase {
 
         complete(start()).andExpect(redirectedUrl(FRONTEND_CALLBACK + "#error=github_email_required"));
 
+        assertThat(EMAIL_REQUESTS).hasValue(1);
+        assertNoGitHubAccount();
+    }
+
+    @Test
+    void findsVerifiedPrimaryEmailOnSecondPage() throws Exception {
+        EMAILS.set(IntStream.range(0, 100)
+                .mapToObj(index -> """
+                        {"email":"other%d@example.com","primary":false,"verified":true}
+                        """.formatted(index))
+                .collect(Collectors.joining(",", "[", "]")));
+        SECOND_EMAIL_PAGE.set(VERIFIED_EMAIL);
+
+        JsonNode session = exchangeSession(ticketFrom(complete(start())));
+
+        assertThat(session.path("account").path("email").asString()).isEqualTo("ada@example.com");
+        assertThat(EMAIL_REQUESTS).hasValue(2);
+    }
+
+    @Test
+    void rejectsMalformedAndUnknownHandoffTickets() throws Exception {
+        exchange("invalid").andExpect(status().isBadRequest());
+        exchange("a".repeat(43)).andExpect(status().isUnauthorized());
         assertNoGitHubAccount();
     }
 

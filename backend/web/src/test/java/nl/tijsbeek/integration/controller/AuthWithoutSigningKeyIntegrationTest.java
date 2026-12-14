@@ -15,9 +15,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "app.auth.signing-key=")
+@SpringBootTest(properties = {
+        "app.auth.signing-key=",
+        "app.auth.github.client-id=",
+        "app.auth.github.frontend-callback-uri=http://localhost:5173/auth/github/callback"
+})
 @IntegrationTest
 @AutoConfigureMockMvc
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
@@ -29,6 +34,13 @@ class AuthWithoutSigningKeyIntegrationTest extends IntegrationTestBase {
         super(jdbcTemplate);
         this.jdbcTemplate = jdbcTemplate;
         this.mockMvc = mockMvc;
+    }
+
+    @Test
+    void redirectsWithAnActionableErrorWhenGitHubIsNotConfigured() throws Exception {
+        mockMvc.perform(get("/api/oauth2/authorization/github").contextPath("/api"))
+                .andExpect(status().isSeeOther())
+                .andExpect(redirectedUrl("http://localhost:5173/auth/github/callback#error=github_unavailable"));
     }
 
     @Test

@@ -127,6 +127,30 @@ Backend settings are configured in `backend/web/src/main/resources/application.p
 |`AUTH_TOKEN_EXPIRY_SECONDS`
 |Access-token lifetime in seconds. Must be a positive integer.
 |`3600`
+
+|`GITHUB_OAUTH_CLIENT_ID`
+|Client ID of the GitHub OAuth App.
+|Unset
+
+|`GITHUB_OAUTH_CLIENT_SECRET`
+|Client secret of the GitHub OAuth App. Store it with your backend secrets.
+|Unset
+
+|`GITHUB_OAUTH_AUTHORIZATION_BASE_PATH`
+|Base path for starting GitHub OAuth, relative to `/api`. Start the path with `/` and omit the trailing slash. The app appends `/github`.
+|`/oauth2/authorization`
+
+|`GITHUB_OAUTH_CALLBACK_PATH`
+|Backend callback route relative to the `/api` context path.
+|`/login/oauth2/code/github`
+
+|`GITHUB_OAUTH_REDIRECT_URI`
+|Public backend URL registered as the GitHub OAuth App's authorization callback.
+|`http://localhost:8080/api` followed by `GITHUB_OAUTH_CALLBACK_PATH`
+
+|`GITHUB_OAUTH_FRONTEND_CALLBACK_URI`
+|Frontend handoff URL. Use an absolute URL without a query or fragment.
+|`http://localhost:5173/auth/github/callback`
 |===
 
 ==== Account Authentication
@@ -138,6 +162,24 @@ Set `AUTH_SIGNING_KEY` in the backend environment to enable registration and log
 Board, task, status, and view requests require an `Authorization: Bearer <access-token>` header. A Viewer can read board settings and contents. An Editor can also change settings, tasks, statuses, and views. Owners have Editor permissions and can delete the board or manage collaborators. Each board response includes the signed-in account’s `role`. Missing or inaccessible resources return `404`, and an operation outside a collaborator’s role returns `403`. The frontend sends the current bearer token on protected API requests. It stores the session in `sessionStorage` so reloading the same tab preserves it through its original expiry. It redirects to sign-in when the session is missing, expires, or receives a `401` from the protected API.
 
 `DELETE /api/auth/account` deletes the account identified by the bearer token and removes its board memberships. It returns `204` on success or `409` while the account still owns boards. Transfer ownership or delete those boards before deleting the account.
+
+==== GitHub OAuth
+
+. Create a GitHub OAuth App for each environment. Set its homepage URL to your frontend and its authorization callback URL to the exact public backend URL in `GITHUB_OAUTH_REDIRECT_URI`. See https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app[GitHub's OAuth App setup].
+. Set `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET` and `AUTH_SIGNING_KEY` in the backend environment. Set `GITHUB_OAUTH_FRONTEND_CALLBACK_URI` to your frontend's `/auth/github/callback` route and add the frontend origin to `FRONTEND_ORIGINS`.
+. For production, use HTTPS for both callback URLs and set `SERVER_SERVLET_SESSION_COOKIE_SECURE=true`. The transient OAuth session and handoff tickets are held in memory. In a deployment with multiple backend instances, route the OAuth start, callback and exchange to the same instance.
+
+The browser starts at `GET /api/oauth2/authorization/github`. GitHub returns to the backend callback, which redirects to the configured frontend URL with `#ticket=<ticket>`. The frontend posts `{"ticket":"<ticket>"}` as JSON to `POST /api/auth/github/exchange` to receive the same bearer session as password login. The ticket expires after 60 seconds and can be used once.
+
+First-time sign-in requires a verified primary GitHub email. When that email belongs to an existing account, use the account's original sign-in method. Returning users are recognized by their GitHub user ID.
+
+The frontend callback receives `#error=<code>` when the flow fails.
+
+* `github_cancelled` when the user declines access. Start GitHub sign-in again to retry.
+* `github_unavailable` when GitHub sign-in is unavailable. Use email and password or try again later.
+* `github_email_required` when GitHub lacks a verified primary email. Verify the primary address in GitHub and retry.
+* `github_email_conflict` when the email is already in use. Sign in with the method used to create the account.
+* `github_failed` when the provider request fails or the OAuth request is invalid or expired. Start GitHub sign-in again.
 
 ==== Board Roles and Collaborators
 

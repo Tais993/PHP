@@ -2,12 +2,12 @@ package nl.tijsbeek.integration.repository;
 
 import nl.tijsbeek.entities.Account;
 import nl.tijsbeek.entities.ExternalIdentity;
+import nl.tijsbeek.exceptions.ExternalIdentityConflictException;
 import nl.tijsbeek.integration.fixtures.IntegrationTestBase;
 import nl.tijsbeek.interfaces.repositories.AccountRepository;
 import nl.tijsbeek.interfaces.repositories.ExternalIdentityRepository;
 import nl.tijsbeek.testing.annotations.IntegrationTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestConstructor;
 
@@ -46,7 +46,7 @@ class ExternalIdentityRepositoryIntegrationTest extends IntegrationTestBase {
         identityRepository.add(original);
 
         assertThatThrownBy(() -> identityRepository.add(new ExternalIdentity(other.getId(), GITHUB, "12345")))
-                .isInstanceOf(DataIntegrityViolationException.class);
+                .isInstanceOf(ExternalIdentityConflictException.class);
         assertThat(identityRepository.find(GITHUB, "12345")).contains(original);
     }
 

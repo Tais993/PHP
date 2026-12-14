@@ -1,4 +1,4 @@
-import {deleteAccount, observeRegistration, registerAccount, submitCredentials} from '../support/account-fixtures.js';
+import {deleteAccount, observeRegistration, registerAccount, setGitHubIdentity, submitCredentials} from '../support/account-fixtures.js';
 import {createBoardFixture} from '../support/board-fixtures.js';
 
 describe('Account authentication', () => {
@@ -19,6 +19,106 @@ describe('Account authentication', () => {
   function trackAccount(accessToken) {
     accountTokens.push(accessToken);
   }
+
+  function startGitHubSignIn() {
+    cy.get('[data-cy="github-sign-in"]').should('have.text', 'Continue with GitHub').click();
+    cy.wait('@githubStart').its('response.statusCode').should('eq', 302);
+  }
+
+  describe('GitHub sign-in', () => {
+    beforeEach(() => {
+      cy.intercept('GET', '**/api/oauth2/authorization/github').as('githubStart');
+    });
+
+    it('exchanges the GitHub ticket once and restores the requested page after reload', () => {
+      const email = `github-${globalThis.crypto.randomUUID()}@example.com`;
+      const pathname = '/';
+      setGitHubIdentity(email);
+      cy.intercept('POST', '**/api/auth/github/exchange', request => {
+        request.on('response', ({statusCode, body}) => {
+          if (statusCode === 200) trackAccount(body.accessToken);
+        });
+      }).as('githubExchange');
+
+      cy.visit(`${pathname}?source=github#settings`);
+      cy.location('pathname').should('eq', '/login');
+      startGitHubSignIn();
+      cy.wait('@githubExchange').should(({response}) => {
+        expect(response.statusCode).to.equal(200);
+        expect(response.body.account.email).to.equal(email);
+      });
+      cy.location('pathname').should('eq', pathname);
+      cy.location('search').should('eq', '?source=github');
+      cy.location('hash').should('eq', '#settings');
+      cy.get('[data-cy="account-email"]').should('have.text', email);
+      cy.reload();
+      cy.get('[data-cy="account-email"]').should('have.text', email);
+      cy.get('@githubExchange.all').should('have.length', 1);
+    });
+
+    it('returns to registration after cancelling at GitHub', () => {
+      cy.task('cancelGitHubSignIn', null);
+      cy.intercept('POST', '**/api/auth/github/exchange').as('githubExchange');
+      cy.visit('/register');
+      startGitHubSignIn();
+      cy.location('pathname').should('eq', '/register');
+      cy.location('hash').should('eq', '');
+      cy.get('[data-cy="auth-request-error"]').should('contain.text', 'GitHub sign-in was cancelled');
+      cy.get('[data-cy="auth-submit"]').should('have.text', 'Create account').and('be.enabled');
+      cy.get('@githubExchange.all').should('have.length', 0);
+    });
+
+    it('returns to registration when the GitHub email belongs to a password account', () => {
+      const email = `github-conflict-${globalThis.crypto.randomUUID()}@example.com`;
+      registerAccount(email, password).then(session => trackAccount(session.accessToken));
+      setGitHubIdentity(email);
+      cy.intercept('POST', '**/api/auth/github/exchange').as('githubExchange');
+      cy.visit('/register');
+      startGitHubSignIn();
+      cy.location('pathname').should('eq', '/register');
+      cy.location('hash').should('eq', '');
+      cy.get('[data-cy="auth-request-error"]').should('contain.text', 'Sign in with the method you used to create it');
+      cy.get('[data-cy="auth-submit"]').should('have.text', 'Create account').and('be.enabled');
+      cy.get('@githubExchange.all').should('have.length', 0);
+    });
+
+    it('keeps the protected destination for password login when the GitHub ticket has been used', () => {
+      const path = `/boards/${board.id}/settings`;
+      const exchangeUrl = `${Cypress.expose('apiBaseUrl')}/auth/github/exchange`;
+      let ticket;
+      let resumeExchange;
+      setGitHubIdentity(`github-used-${globalThis.crypto.randomUUID()}@example.com`);
+      cy.intercept('POST', '**/api/auth/github/exchange', request => new Cypress.Promise(resolve => {
+        ticket = request.body.ticket;
+        resumeExchange = resolve;
+      })).as('githubExchange');
+
+      cy.visit(path);
+      startGitHubSignIn();
+      cy.wrap(null).should(() => expect(resumeExchange).to.be.a('function'));
+      cy.then(() => cy.request({method: 'POST', url: exchangeUrl, body: {ticket}, log: false}))
+        .then(({body}) => {
+          trackAccount(body.accessToken);
+          resumeExchange();
+        });
+
+      cy.wait('@githubExchange').its('response.statusCode').should('eq', 401);
+      cy.get('[data-cy="auth-request-error"]').should('contain.text', 'Start GitHub sign-in again');
+      cy.location('hash').should('eq', '');
+      boardFixture.signIn();
+      cy.location('pathname').should('eq', path);
+      cy.get('[data-cy="board-settings-title"]').should('have.value', board.title);
+    });
+  });
+
+  it('clears a ticket supplied without a sign-in attempt in the tab', () => {
+    cy.intercept('POST', '**/api/auth/github/exchange').as('githubExchange');
+    cy.visit(`/auth/github/callback#ticket=${'t'.repeat(43)}`);
+    cy.location('pathname').should('eq', '/login');
+    cy.location('hash').should('eq', '');
+    cy.get('[data-cy="auth-request-error"]').should('contain.text', 'Start GitHub sign-in again from this tab');
+    cy.get('@githubExchange.all').should('have.length', 0);
+  });
 
   it('gates board routes and shows a missing board after signing in without access', () => {
     const email = `account-${globalThis.crypto.randomUUID()}@example.com`;

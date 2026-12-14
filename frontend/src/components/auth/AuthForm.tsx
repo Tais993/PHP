@@ -2,10 +2,11 @@ import {useEffect, useRef, useState} from 'react';
 import type {SubmitEvent} from 'react';
 import {Alert, Anchor, Button, Container, Paper, PasswordInput, Stack, TextInput, Title} from '@mantine/core';
 import {Link, useLocation, useNavigate} from 'react-router';
-import {login, register} from '../../api/auth.ts';
+import {gitHubAuthorizationUrl, login, register} from '../../api/auth.ts';
 import type {AuthCredentials} from '../../api/auth.ts';
 import {ApiResponseError} from '../../api/request.ts';
 import {useAuth} from '../../providers/AuthContext.ts';
+import {rememberGitHubSignIn, safeReturnPath} from './gitHubSignIn.ts';
 import {validateCredentials} from './validateCredentials.ts';
 
 export default function AuthForm({registering}: {registering: boolean}) {
@@ -13,19 +14,41 @@ export default function AuthForm({registering}: {registering: boolean}) {
     const {session: currentSession, setSession} = useAuth();
     const navigate = useNavigate();
     const {state} = useLocation();
-    const returnTo = typeof state?.returnTo === 'string' && /^\/(?![\\/])/.test(state.returnTo)
-        ? state.returnTo
-        : '/';
+    const returnTo = safeReturnPath(state?.returnTo);
     const [errors, setErrors] = useState<ReturnType<typeof validateCredentials>>({});
-    const [requestError, setRequestError] = useState<string | null>(null);
+    const [requestError, setRequestError] = useState<string | null>(
+        typeof state?.gitHubError === 'string' ? state.gitHubError : null,
+    );
     const [submitting, setSubmitting] = useState(false);
+    const [redirecting, setRedirecting] = useState(false);
     const pending = useRef<AbortController | null>(null);
 
-    useEffect(() => () => pending.current?.abort(), []);
+    useEffect(() => {
+        function restoreForm(event: PageTransitionEvent) {
+            if (event.persisted) setRedirecting(false);
+        }
+
+        window.addEventListener('pageshow', restoreForm);
+        return () => {
+            pending.current?.abort();
+            window.removeEventListener('pageshow', restoreForm);
+        };
+    }, []);
+
+    function signInWithGitHub() {
+        try {
+            rememberGitHubSignIn(returnTo, registering);
+            setRedirecting(true);
+            window.location.assign(gitHubAuthorizationUrl());
+        } catch {
+            setRedirecting(false);
+            setRequestError('Enable browser storage to sign in with GitHub, or use email and password.');
+        }
+    }
 
     async function submit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (pending.current) {
+        if (pending.current || redirecting) {
             return;
         }
 
@@ -89,7 +112,17 @@ export default function AuthForm({registering}: {registering: boolean}) {
                             errorProps={{'data-cy': 'auth-password-error'}}
                             data-cy="auth-password"
                         />
-                        <Button type="submit" loading={submitting} data-cy="auth-submit">{title}</Button>
+                        <Button type="submit" loading={submitting} disabled={redirecting} data-cy="auth-submit">{title}</Button>
+                        <Button
+                            type="button"
+                            variant="default"
+                            onClick={signInWithGitHub}
+                            loading={redirecting}
+                            disabled={submitting}
+                            data-cy="github-sign-in"
+                        >
+                            Continue with GitHub
+                        </Button>
                         <Anchor component={Link} to={registering ? '/login' : '/register'} state={{returnTo}} data-cy="auth-switch-mode">
                             {registering ? 'Sign in' : 'Create account'}
                         </Anchor>

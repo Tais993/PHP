@@ -1,3 +1,7 @@
+export function setGitHubIdentity(email, login = 'octocat') {
+  return cy.task('gitHubIdentity', {email, login}, {log: false});
+}
+
 export function registerAccount(email, password) {
   return cy.request({
     method: 'POST',

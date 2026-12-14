@@ -1,5 +1,6 @@
 import registerCodeCoverageTasks from '@cypress/code-coverage/task';
 import {defineConfig} from "cypress";
+import {startGitHubProvider} from './cypress/support/github-provider.js';
 
 export default defineConfig({
   projectId: 'xf5z4s',
@@ -11,10 +12,11 @@ export default defineConfig({
   e2e: {
     baseUrl: "http://localhost:5173",
 
-    setupNodeEvents(on, config) {
+    async setupNodeEvents(on, config) {
       if (config.expose.coverage) {
         registerCodeCoverageTasks(on, config);
       }
+      await startGitHubProvider(on, config.expose.apiBaseUrl, Number(process.env.E2E_GITHUB_PROVIDER_PORT ?? 9001));
       return config;
     },
   },

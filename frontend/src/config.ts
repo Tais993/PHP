@@ -10,6 +10,8 @@ function stripTrailingSlashes(url: string): string {
 export const config = Object.freeze({
     apiBaseUrl: stripTrailingSlashes(import.meta.env?.VITE_API_BASE_URL?.trim()
         || (import.meta.env?.DEV ? 'http://localhost:8080/api' : '/api')),
+    gitHubAuthorizationBasePath: import.meta.env?.VITE_GITHUB_OAUTH_AUTHORIZATION_BASE_PATH?.trim()
+        || '/oauth2/authorization',
 });
 
 export function apiUrl(path: string): string {

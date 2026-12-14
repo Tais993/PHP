@@ -37,6 +37,12 @@ public class AccountRepositoryImpl implements AccountRepository {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<Account> findById(long id) {
+        return jpaRepository.findById(id).map(AccountMapper::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<Account> findByEmail(String email) {
         return lookupByEmail(email);
     }

@@ -13,7 +13,7 @@ public class AccountJPA {
     @Column(name = "email", nullable = false, length = Account.MAX_EMAIL_LENGTH)
     private String email;
 
-    @Column(name = "password_hash", nullable = false, columnDefinition = "text")
+    @Column(name = "password_hash", columnDefinition = "text")
     private String passwordHash;
 
     protected AccountJPA() {

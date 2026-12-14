@@ -7,6 +7,7 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class AccountTest {
@@ -19,6 +20,15 @@ class AccountTest {
         assertEquals(7L, account.getId());
         assertEquals("ada@example.com", account.getEmail());
         assertEquals(ENCODED_PASSWORD, account.getPasswordHash());
+    }
+
+    @Test
+    void createsPasswordlessAccountWithNormalizedEmail() {
+        Account account = Account.withoutPassword(7L, " Ada@Example.COM ");
+
+        assertEquals(7L, account.getId());
+        assertEquals("ada@example.com", account.getEmail());
+        assertNull(account.getPasswordHash());
     }
 
     @ParameterizedTest

@@ -8,6 +8,7 @@ import nl.tijsbeek.exceptions.ExternalIdentityConflictException;
 import nl.tijsbeek.exceptions.VerifiedEmailRequiredException;
 import nl.tijsbeek.interfaces.repositories.AccountRepository;
 import nl.tijsbeek.interfaces.repositories.ExternalIdentityRepository;
+import nl.tijsbeek.interfaces.services.ExternalAuthenticationService;
 import nl.tijsbeek.interfaces.services.TokenIssuer;
 import nl.tijsbeek.results.AuthenticationResult;
 import org.springframework.stereotype.Service;
@@ -18,21 +19,22 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 @Service
-public class ExternalAuthenticationService {
+public class ExternalAuthenticationServiceImpl implements ExternalAuthenticationService {
 
     private final AccountRepository accounts;
     private final ExternalIdentityRepository identities;
     private final TokenIssuer tokenIssuer;
     private final TransactionTemplate transaction;
 
-    public ExternalAuthenticationService(AccountRepository accounts, ExternalIdentityRepository identities,
-                                         TokenIssuer tokenIssuer, PlatformTransactionManager transactionManager) {
+    public ExternalAuthenticationServiceImpl(AccountRepository accounts, ExternalIdentityRepository identities,
+                                             TokenIssuer tokenIssuer, PlatformTransactionManager transactionManager) {
         this.accounts = accounts;
         this.identities = identities;
         this.tokenIssuer = tokenIssuer;
         this.transaction = new TransactionTemplate(transactionManager);
     }
 
+    @Override
     public long resolve(ExternalIdentityProvider provider, String subject, Supplier<Optional<String>> verifiedEmail) {
         tokenIssuer.requireAvailable();
         Optional<ExternalIdentity> existing = identities.find(provider, subject);
@@ -64,6 +66,7 @@ public class ExternalAuthenticationService {
         return accountId;
     }
 
+    @Override
     public Optional<AuthenticationResult> issueSession(long accountId) {
         return accounts.findById(accountId)
                 .map(account -> new AuthenticationResult(account, tokenIssuer.issue(accountId)));

@@ -8,7 +8,7 @@ import nl.tijsbeek.exceptions.DuplicateAccountEmailException;
 import nl.tijsbeek.exceptions.ExternalIdentityConflictException;
 import nl.tijsbeek.exceptions.TokenIssuanceUnavailableException;
 import nl.tijsbeek.exceptions.VerifiedEmailRequiredException;
-import nl.tijsbeek.services.ExternalAuthenticationService;
+import nl.tijsbeek.interfaces.services.ExternalAuthenticationService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.AuthenticationException;

@@ -34,11 +34,11 @@ class GitHubEmails {
             URI uri = UriComponentsBuilder.fromUriString(profileUri).pathSegment("emails")
                     .queryParam("per_page", PAGE_SIZE).queryParam("page", page).build().toUri();
 
-            Email[] emails = restClient.get().uri(uri)
+            GitHubEmailResponse[] emails = restClient.get().uri(uri)
                     .headers(headers -> headers.setBearerAuth(client.getAccessToken().getTokenValue()))
                     .header(HttpHeaders.USER_AGENT, "Personal-Home-Page")
                     .accept(MediaType.valueOf("application/vnd.github+json"))
-                    .retrieve().body(Email[].class);
+                    .retrieve().body(GitHubEmailResponse[].class);
 
             if (emails == null) {
                 return Optional.empty();
@@ -46,7 +46,7 @@ class GitHubEmails {
 
             Optional<String> primary = Arrays.stream(emails)
                     .filter(GitHubEmails::isVerifiedPrimaryMail)
-                    .map(Email::email)
+                    .map(GitHubEmailResponse::email)
                     .filter(GitHubEmails::isValidMail)
                     .findFirst();
 
@@ -56,7 +56,7 @@ class GitHubEmails {
         }
     }
 
-    private static boolean isVerifiedPrimaryMail(Email email) {
+    private static boolean isVerifiedPrimaryMail(GitHubEmailResponse email) {
         return email.primary() && email.verified();
     }
 
@@ -64,5 +64,5 @@ class GitHubEmails {
         return email != null && !email.isBlank();
     }
 
-    private record Email(String email, boolean primary, boolean verified) {}
+    private record GitHubEmailResponse(String email, boolean primary, boolean verified) {}
 }

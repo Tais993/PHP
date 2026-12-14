@@ -1,12 +1,11 @@
 package nl.tijsbeek.controller;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
+import nl.tijsbeek.dto.request.ExchangeRequest;
 import nl.tijsbeek.dto.response.AuthResponse;
+import nl.tijsbeek.interfaces.services.ExternalAuthenticationService;
 import nl.tijsbeek.results.AuthenticationResult;
 import nl.tijsbeek.security.GitHubHandoffTickets;
-import nl.tijsbeek.services.ExternalAuthenticationService;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -36,6 +35,4 @@ public class GitHubAuthController {
 
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(AuthResponse.fromDomain(result));
     }
-
-    public record ExchangeRequest(@NotNull @Pattern(regexp = "[A-Za-z0-9_-]{43}") String ticket) {}
 }

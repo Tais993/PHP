@@ -9,10 +9,13 @@ React/TypeScript with Vite. Builds independently from Spring Boot into static fi
 | Variable | Meaning | Default |
 | --- | --- | --- |
 | `VITE_API_BASE_URL` | Public backend base URL, including `/api` | `http://localhost:8080/api` in development; `/api` in production |
+| `VITE_GITHUB_OAUTH_AUTHORIZATION_BASE_PATH` | GitHub OAuth authorization base path. Match the backend's `GITHUB_OAUTH_AUTHORIZATION_BASE_PATH` | `/oauth2/authorization` |
 
 For a separately hosted frontend, set `VITE_API_BASE_URL=https://your-backend.example/api` **before building**. Vite embeds these values in the build: changing hosting runtime settings does not change an existing build. All `VITE_` values are public; keep credentials in the backend environment.
 
 On the backend, set `FRONTEND_ORIGINS=https://your-frontend.example` (the exact frontend origin, without a path or trailing slash). Multiple origins are comma-separated. The local Spring profile and Docker Compose allow `http://localhost:5173` and `http://127.0.0.1:5173` by default.
+
+For GitHub sign-in, set the backend's `GITHUB_OAUTH_FRONTEND_CALLBACK_URI` to this frontend's absolute `/auth/github/callback` URL. Start and finish sign-in in the same tab so the frontend can restore the page you were trying to open. See the [GitHub OAuth setup](../README.adoc#github-oauth) for the backend settings.
 
 ## Development
 

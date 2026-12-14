@@ -12,6 +12,7 @@ import BoardPage, {BoardIndex} from "./BoardPage.tsx";
 import BoardSettingsPage from './BoardSettingsPage.tsx';
 import LoginPage from './LoginPage.tsx';
 import RegisterPage from './RegisterPage.tsx';
+import GitHubCallbackPage from './GitHubCallbackPage.tsx';
 import {AuthProvider} from './providers/AuthProvider.tsx';
 
 createRoot(document.getElementById('root')!).render(
@@ -34,6 +35,7 @@ createRoot(document.getElementById('root')!).render(
 
                         <Route path="login" element={<LoginPage/>}/>
                         <Route path="register" element={<RegisterPage/>}/>
+                        <Route path="auth/github/callback" element={<GitHubCallbackPage/>}/>
 
                         {/* Prototype needs its own layout */}
                         <Route path="/prototype" element={<Prototype/>}/>

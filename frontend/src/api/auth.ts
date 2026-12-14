@@ -1,3 +1,4 @@
+import {apiUrl, config} from '../config.ts';
 import {request} from './request.ts';
 
 export type AuthCredentials = {
@@ -14,14 +15,14 @@ export type AuthSession = {
 
 async function authenticate(
     path: string,
-    credentials: AuthCredentials,
+    body: AuthCredentials | {ticket: string},
     fallbackMessage: string,
-    signal: AbortSignal,
+    signal?: AbortSignal,
 ): Promise<AuthSession> {
     const response = await request(path, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(credentials),
+        body: JSON.stringify(body),
         signal,
     }, {fallbackMessage, parseProblemDetail: true});
     return response.json();
@@ -33,4 +34,12 @@ export function login(credentials: AuthCredentials, signal: AbortSignal): Promis
 
 export function register(credentials: AuthCredentials, signal: AbortSignal): Promise<AuthSession> {
     return authenticate('auth/register', credentials, 'Could not create an account.', signal);
+}
+
+export function gitHubAuthorizationUrl(): string {
+    return apiUrl(`${config.gitHubAuthorizationBasePath}/github`);
+}
+
+export function exchangeGitHubTicket(ticket: string): Promise<AuthSession> {
+    return authenticate('auth/github/exchange', {ticket}, 'Could not complete GitHub sign-in. Try again.');
 }

@@ -1,0 +1,22 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #335674
+skinparam DefaultFontColor #16354A
+skinparam BackgroundColor white
+skinparam RoundCorner 8
+skinparam defaultBackgroundColor #E6F0FA
+skinparam defaultBorderColor #47718B
+skinparam sequenceMessageAlign center
+rectangle "web" as W
+rectangle "infrastructure" as I
+rectangle "application" as A #D8F3EC
+rectangle "domain" as D #FCEBD3
+W --> I
+W --> A
+W --> D
+I --> A
+I --> D
+A --> D
+@enduml

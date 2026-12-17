@@ -1,2 +1,3 @@
 * xref:index.adoc[Project Overview]
+* xref:architecture-design.adoc[]
 * xref:task-creation-flow.adoc[]

@@ -1,0 +1,296 @@
+= Architecture Design
+Tijs Beek
+:revdate: 2026-12-15
+:description: PHP – Personal Home Page, semester 3
+:toc:
+:toclevels: 2
+:sectnums:
+:php: https://github.com/Tais993/PHP/blob/f15e30476b2aabdf91c8e89d776d291bc94bcba0
+:photo: https://github.com/Tais993/Photography/blob/7b7b5e8e2eda502eaa2926dc5cefecd4ddf12b28
+
+_PHP – Personal Home Page_ +
+Individual project · Semester 3
+
+// Regenerate the diagrams from the repository root with ./backend/gradlew -p .docs renderDiagrams
+
+== Introduction
+
+=== Context
+
+Context:
+As an ITer, photographer, videographer and other tasks I’m constantly spending time figuring out what to do next and what has to be done. Tasks are maintained across multiple applications and systems. This sometimes results in deadlines being forgotten, or incorrectly remembered.
+Additionally, I’d like to follow the news more proactively. Existing news sites contain a lot of information, and requires opening multiple before getting a good overview.
+
+=== Purpose of this document
+
+The purpose of this document is to describe the design of the application that will be made.
+This document is intended to evolve throughout the project. Architectural decisions may be adjusted when research, implementation or testing shows that another solution is more appropriate.
+
+== System overview
+
+=== System context
+
+The user opens PHP through a browser. A user can have their own boards, and have a membership on another board. We are using one actor in the context diagram, the role depends on which board this person uses.
+
+.System context (C1). GitHub is involved when the user chooses to sign in through GitHub.
+image::diagrams/context.svg[User and Personal Home Page with optional GitHub sign-in]
+
+The browser and the back-end communicate over HTTP, Whether I'm allowed to edit a task on a particular board is decided within PHP. This also applies when I run the project locally.
+
+.System context (C1). GitHub is involved when the user chooses to sign in through GitHub.
+image::diagrams/C1.svg[User and Personal Home Page with optional GitHub sign-in]
+
+=== System boundary
+
+.Containers (C2). The React application runs in the browser after the files have been downloaded.
+image::diagrams/containers.svg[Browser application communicating with the Spring Boot API and PostgreSQL]
+
+React and TypeScript are used for the front-end, Spring Boot for the back-end and PostgreSQL for persistent storage. The browser communicates with the REST API over HTTP. This allows me to host the front-end and back-end separately. GitHub is optionally used for authentication, but not a requirement. Authorisation is fully handled by the project itself.
+
+There is a difference between the address used on the front-end, and for API calls. `/boards/12/views/8/tasks/43` tells React which board, view and task to open. To retrieve the tasks of the view, the front-end calls `/api/views/8/tasks`. To modify the task it calls `/api/tasks/43`.
+
+To display a page I need to know where the user was when they opened the task, and what they were viewing. But to edit a task, or to see a view, I only need to know which task, the back-end can resolve the board from the stored tasks.
+
+.Containers (C2). The React application runs in the browser after the files have been downloaded.
+image::diagrams/C2.svg[Browser application communicating with the Spring Boot API and PostgreSQL]
+
+== Architecture design
+
+=== Research from last semester
+
+Last semester a significant amount of research was done in project architecture, where should infrastructure contracts be placed? In my previous project I needed to be able to retrieve information about a project, access files and open images with external application. I could put an interface next to the implementation, but this means that the application is directly dependent on the infrastructure.
+
+To counter this, it was considered putting the interfaces in the domain layer, or in a separate project.
+The entities don't need to access the infrastructure, so it makes no sense to combine this. And putting them in a separate project, just means _another_ project.
+
+Eventually my conclusion was that they should be placed in the application layer, this is also what has been used this year. The application decides what has to be stored, the infrastructure decided how it will be saved.
+
+The domain layer has been expanded this project, the domain layer now actually enforces domain rules. While it can't verify database relations, it can verify title length, invalid values and others.
+
+=== Project structure and dependencies
+
+.Gradle project references. An arrow means the project at the start has a dependency on the other project.
+image::diagrams/dependencies.svg[Web depends on infrastructure application and domain. Infrastructure depends on application and domain. Application depends on domain.]
+
+I’ve split the back-end into Gradle modules. This makes the division a bit more explicit than having four packages in one project. For example, the application module has a project dependency on `domain`. If I try to import my `TaskJPA` class in `TaskServiceImpl`, this class isn’t available through that dependency.
+
+The back-end has been split into Gradle modules. This makes the division more explicit than having four packages in one project. For example, the `application` module has a project dependency on `domain`. If I try to import `TaskJPA` and `Task`, `TaskJPA` will not be recognized as it is part of the `infrastructure`. While Task is imported without issues.
+
+[cols="1,2",options="header"]
+|===
+|Module |What I use it for
+|`domain` | Representing a task, a board, a view and the rules which belong to them.
+|`application` | The business logic, modifying tasks, verifying access and other important logic.
+|`infrastructure` |Implementing the contracts, maintaining a connection to the database and actively updating persistent entities, password hashing and token signing.
+|`web` |Starting the API, processing HTTP request and authenticating the caller.
+|===
+
+There is a fifth module, `test-fixtures`, this is, as the name might suggest used for testing. As it's not used when using the API, it has been excluded.
+
+The web module has references to all three other modules. As it needs the actual implementations when starting the application.
+
+The controller receives request DTOs and converts them into the arguments required by the application layer. This might be individual values, application-specific types or domain objects. When returning information to the front-end, the results are converted to response DTOs.
+
+=== How the layers communicate
+
+.Selected back-end components (C3). The solid calls show the task example. The dashed arrows point to the contracts being implemented.
+image::diagrams/components.svg[Task controller, service, domain, repository implementation and Spring Data]
+
+When I open a task, the controller calls `TaskService` and Spring supplies the implementation. `TaskServiceImpl` in turn uses `TaskRepository`, which is also defined in the application layer. The implementation of this interface is located in infrastructure, Spring located it and supplies it when requested.
+
+At runtime the application calls code in infrastructure. But when the project is compiled, it's the infrastructure that needs to reference the application layer
+
+=== Startup and composition
+
+In PHP there are two separate starting points. In `main.tsx` the React is initialised with its providers and routing.
+
+In the back-end, Spring creates the controllers, services and repository implementation and their dependencies. Spring Data supplies an implementation of the JPA repository interface.
+
+== Data transfer objects
+
+=== A board and the person opening it
+
+The React application doesn't receive a Java object on which it can call `setStatus`, it receives a JSON representation of a Java Object specifically created for returning from the API.
+
+Everything is separated into DTO's, which I receive and return. The domain objects are still used between the application and web, for some actions with additional information a Result is used in the application.
+
+Suppose I add someone to my board as a view. When we both open the board, we should see the same information, and I should be able to change the titel, while they can't. This means it's 2 accounts, 2 roles, on 1 board.
+
+The query in `BoardJpaRepository` selects the board together with the role of the matching account. `BoardRepositoryImpl` combined board the Board, and the membership status into an `AccessibleBoard`. This result is used in the application layer, where the web will convert it to a `BoardResponse` object. It takes the ID, title, description from the board, and the role from the result. This is also the information that the front-end receives in one object.
+
+This way the back-end makes the decision whether an action is allowed, and the front-end doesn't have to retrieve the full membership.
+
+=== Creating, changing and retrieving a task
+
+.The same status at three different points. Only the relevant fields and methods are included.
+image::diagrams/task-types.svg[UpdateTaskRequest converts JSON presence into FieldUpdate. Task holds status details and TaskResponse returns a nested status.]
+
+[cols="2,2,3",options="header"]
+|===
+|Action |Representation |Reason
+|Create a task |`CreateTaskRequest.statusId` |The user can select an existing status by ID.
+|Move a task |`UpdateTaskRequest.statusId` |The user can change just this field or explicitly remove the status.
+|Use the task in the back-end |`Task` and `BoardStatus` |The task can check the relationship between the two objects.
+|Store the reference |`TaskJPA.statusId` |The mapper can save the reference without storing a separate copy of the status details for each task.
+|Display the task |`TaskResponse.status` |The response can contain the status details through a `StatusResponse`, or `null` for an unassigned task.
+|===
+
+=== Clearing already set values
+
+If the title of a task is updated, I don't want to additionally send the description, deadline and status along with it. If some changes have happened asynchronously, that I'd be sending the old description again and those changes would be undone.
+
+On the other hand, if I want to remove the deadline, I do have to tell the back-end to remove it. With a normal nullable field I could end up with `null` in both situations. The following table illustrates the difference, each row is a separate body for  `PATCH /api/tasks/43`.
+
+[cols="3,1,2,2",options="header"]
+|===
+|Request body |Supplied |Value in application |Result for the deadline
+|`{"title":"Send pictures"}` |No |`null` |No changes.
+|`{"dueDate":null}` |Yes |`null` |Due-date is cleared.
+|`{"dueDate":"2026-12-18T16:00:00"}` |Yes |`LocalDateTime` |Set it to 18 December at 16.00.
+|===
+
+Inside my `UpdateTaskRequest` I use `JsonNullable` fields. This is mapped to the application type named  `FieldUpdate<LocalDateTime>`. It contains the value and whether it was supplied, the service doesn't have to work with a JSON library or parse the string to a date.
+
+The service only calls `task.setDueDate` when `supplied()` is true. This same principle is used for the title, description and other requests. Being able to distinguish the two situation doesn't mean I'm allowed to clear every field. If I explicit supply a null title, the setter is called and the task rejects it.
+
+== Authentication and authorisation
+
+=== Registering and logging in
+
+Before users where added, any board could be opened by its ID. With multiple users, they will still be access by their ID with the same URL. But before we return the board, two questions have to be asked.
+
+- Who is making this request?
+- What is this person allowed to do on this board?
+
+When registering, `AuthController` receives the email address and password through an `AuthRequest`. The controller applies request validation. In application, `AuthenticationServiceImpl` checks the password and whether a token can be issued.
+
+I use the `PasswordHasher` contract to encode the password before passing it on to create the account. The implementation uses `BDFKD2`. On login the service calls `AccountRepository.findByCredentials`. In this implementation the repository looks up the normalised email address and uses the hasher to compare the given password with the stored hash.
+
+During login `AccountRepository.findByCredentials` is used to retrieve an account based on the provided email address and password. If the email can't be found, it still performance a fallback hash so the request time stays similar.
+
+Once the account has been created or the credentials have been verified, the application service uses the `TokenIssuer` interface to generate an access token. This uses JSON Web Tokens (JWT).
+
+The account ID is used as the subject of the token, the expiry time is added and the token is signed. By using the interface, the application layer doesn't know how the token is generated or which technology is used.
+
+This is another great example of why I've decided to use response DTOs. The `Account` entity contains information such as the password hash, which the front-end has no use for and shouldn't have access to. By explicit mapping it to an `AccountResponse`, I can determine which information is returned to the user.
+
+In this case, the account ID and email address are returned alongside the access token, token type and the amount of seconds till expiration.
+
+=== Logging in through GitHub
+
+.GitHub login when configured. The temporary ticket is exchanged for a PHP session.
+image::diagrams/github.svg[GitHub OAuth callback, temporary ticket and exchange for a PHP bearer token]
+
+Account creation and logging in can also be done by use of GitHub. It's important that the main workflow doesn't change, same board functionality, same permissions and same features.
+
+During the OAuth flow Spring uses a separate configuration for GitHub. After the callback the handler lears the temporary session and passes the provider and the external identity to `ExternalAuthenticationService`. It supplies a function to retrieve the verified primary email address, if there is one. An already known GitHub identity can be recognised by its provider and subject.
+
+For a new identity the primary mail has to be verified, if the normalised email address already belongs to an account, the application rejects the GitHub authentication. It does not automatically connect the two accounts.
+
+The redirect back to React contains a temporary ticket. `GitHubCallbackPage` reads the ticket and exchanges it through `POST /api/auth/github/exchange`. The controller consumes the ticket and requests a session, from here on it uses the same flow with `AuthResponse` as with the other login method.
+
+=== Opening a protected resource
+
+The React `AuthProvider` keeps the session in `sessionStorage` under `php.authSession`  and keeps track of when it expires. For a protected request the API expects the PHP bearer token.
+
+The API filter passes the Authorization header to `BearerAuthentication`. This decodes the token, reads the account ID from the subject, checks the expiry and check whether the account still exists. The filter places the ID in the security context. In my controller I can now use `@AuthenticationPrincipal Long accountId`.
+
+== Front-end
+
+=== Opening a board
+
+.Front-end composition for a board. Each provider has a different reason to refresh its data.
+image::diagrams/frontend.svg[React route, board context, view and task providers, columns and task details]
+
+I use React Router to decide which part of the application to display. The login, registration and GitHub callback pages are available outside `ProtectedLayout`. The boards and board settings are inside it. `BoardIndex` waits for the boards and redirects to the first one when available. With an empty list I show “No boards yet.” This differs from a request which failed to load the boards.
+
+`BoardPage` reads the route parameters, checks their format and checks the board against the boards available in the context. It places `BoardViewsProvider` around `TasksProvider`. The order is intentional. I need to know which view is selected before I can ask for the tasks of that view. Both providers use the board ID as a React key so changing boards starts a new instance of this state.
+
+The views provider retrieves the views of the board and distinguishes a view selected through the URL from an implicit selection. The tasks provider includes the board, selected view, reload count and settings revision in its request key. Changing the filters on view 8 still leaves me on view 8. Using only the view ID to decide when to load tasks would miss this change.
+
+`BoardLayout` uses the role to determine whether I can edit. It passes this information to the columns and opens the detail panel in read-only mode for a viewer. Opening a task adds the task ID to the board or view path. When I close it I can return to the view I opened it from. The route contains enough information to open the panel again after refreshing the page.
+
+=== Two changes shortly after each other
+
+Suppose I change the title of a task and immediately move it to Done. These changes result in two requests. In `TasksProvider` I keep track of the pending save per task ID. A following save for this task waits for the previous one to finish. If the previous save failed I still allow the next change to be sent. I also check whether the completed save is still the latest one before removing it from the map.
+
+This only orders the requests made through this provider. Someone else working on the same board has their own browser and their own pending requests. The check for a remaining owner described earlier is an example of a decision I can’t leave to a React provider because the different users need to agree on the result.
+
+For column ordering I keep track of a pending order per board. Another view on this board uses the same statuses. If I switch views while saving the new order, I want to wait for this save before loading the columns. After the request I reload the selected view, including when saving failed. For view changes the views provider also has recovery logic to retrieve the current situation if it’s uncertain whether a change was saved.
+
+=== What happened to “Deliver pictures”?
+
+I can now go back to the example from the introduction. I have two views of the same board. In the second one I’ve saved the rule `DUE_DATE IS_NOT_NULL`. Both show the task with its deadline.
+
+. I remove the deadline. The front-end sends the due date explicitly as `null`.
+. Web converts it to a supplied field. Application retrieves the accessible task and checks whether I can edit it.
+. The task accepts the empty deadline and the repository saves the change. I receive the updated task back.
+. The provider increases the reload count. The selected view is retrieved again using its saved rules.
+. The updated task no longer matches the deadline rule. It disappears from this view. The status column can still be there, even when it’s empty.
+
+I could have replaced the task in the column with the response from the patch. In that case I’d still be looking at a task that doesn’t belong in the overview. By retrieving the view again I do an additional request, but I don’t have to implement the same filtering and sorting in JavaScript. When I open the unfiltered view the task is still there with the same ID.
+
+== Errors and communication back to the user
+
+I also have to decide how to communicate something that went wrong. A task can indicate that its title is invalid without knowing what an HTTP status code is. In web `GlobalExceptionHandler` converts this exception into a `ProblemDetail` and adds the field supplied by `DomainValidationException`.
+
+[cols="1,3,3",options="header"]
+|===
+|HTTP |Example |Where the decision originates
+|400 |An empty title or an incomplete order. |The domain validates the title. Application checks the order against the current items.
+|401 |The supplied token has expired. |The bearer filter ends the request before the controller is called.
+|403 |A viewer tries to move a task on a shared board. |The board is accessible, but the edit check fails.
+|404 |An unrelated account requests the same task. |The account-specific lookup doesn’t return the task.
+|409 |I try to remove the last owner. |The current memberships conflict with the requested change.
+|503 |The application can’t issue a token. |The token issuer reports that it’s unavailable.
+|===
+
+The difference between 403 and 404 is particularly relevant here. When I can open a board I already know it exists. If someone changes my role while I have the page open, my edit can be refused. If the board was never shared with me, the lookup for an accessible task gives the same result as looking for a task that doesn’t exist.
+
+On the front-end the request for updating a task enables parsing of the problem detail and supplies a fallback message. The fallback is useful when I don’t receive a response in the expected format. A failed request and a successful request returning an empty group should lead to different feedback.
+
+== Conclusion
+
+The decision I’ve reused most from last semester is placing the infrastructure contracts where I need them. In Photography I could use the same image service from my CLI and website. In PHP I can use a JPA lookup for one task and a custom SQL query for an entire view without having to change my controller depending on how I retrieve the tasks.
+
+The biggest difference for me is what I can do with the objects once I’ve retrieved them. Last semester my `Project` mainly contained information about the project. This semester I use the task itself to keep its status and board consistent, and a filter rule can tell me whether the supplied combination makes sense. I still need the application layer when I have to retrieve other information or make several changes together.
+
+I don’t think the number of classes is a very useful indication of how well I’ve separated these responsibilities. The difference between an omitted deadline and a removed deadline is only one boolean in the application. Leaving this information out would make it impossible for the service to decide what the user meant. On the other hand, passing the entire HTTP request to the service would give it information it doesn’t need. For me this is the most useful question to ask when deciding what to pass from one layer to the next.
+
+== Sources and related documents
+
+=== Earlier work
+
+* Tijs Beek, _Research: Placement of infrastructure contracts in architecture types_, Photography Project tool, February 2026. In particular the comparison of contract placement and the final conclusion.
+* Tijs Beek, _Design_, Photography Project tool, semester 2. Layer overview, startup and composition, component design.
+* Tijs Beek, _Project Plan_, _Frontend Design_, _Manage_ and the original _Architecture Design_, Personal Home Page, semester 3.
+* Tijs Beek, _Task Creation Flow_, revision 17 November 2026. This walkthrough refers to an earlier revision of PHP. The controller signatures and DTO packages in this design follow the December revision.
+
+=== Literature used in the earlier research
+
+* B. L. Schuchert, https://martinfowler.com/articles/dipInTheWild.html[DIP in the Wild]. Background to the direction of dependencies.
+* Robert C. Martin, https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html[The Clean Architecture], 2012. Background to separating responsibilities and passing data between layers.
+
+=== Implementation references
+
+Both references are snapshots of `develop`. The links point to the files at the time of writing, so they remain usable when the branches change. The tests listed here describe the cases I used to check the design against the code.
+
+==== PHP · f15e30476b
+
+* *Module dependencies* — {php}/backend/web/build.gradle.kts[web], {php}/backend/application/build.gradle.kts[application], {php}/backend/infrastructure/build.gradle.kts[infrastructure].
+* *Task requests and responses* — {php}/backend/web/src/main/java/nl/tijsbeek/controller/TaskController.java[TaskController.java], {php}/backend/web/src/main/java/nl/tijsbeek/dto/request/CreateTaskRequest.java[CreateTaskRequest.java], {php}/backend/web/src/main/java/nl/tijsbeek/dto/request/UpdateTaskRequest.java[UpdateTaskRequest.java], {php}/backend/web/src/main/java/nl/tijsbeek/dto/response/TaskResponse.java[TaskResponse.java].
+* *Task rules and storage* — {php}/backend/domain/src/main/java/nl/tijsbeek/entities/Task.java[Task.java], {php}/backend/application/src/main/java/nl/tijsbeek/services/TaskServiceImpl.java[TaskServiceImpl.java], {php}/backend/infrastructure/src/main/java/nl/tijsbeek/repositories/domain/TaskRepositoryImpl.java[TaskRepositoryImpl.java], {php}/backend/infrastructure/src/main/java/nl/tijsbeek/repositories/jpa/TaskJpaRepository.java[TaskJpaRepository.java].
+* *Login and registration* — {php}/backend/web/src/main/java/nl/tijsbeek/controller/AuthController.java[AuthController.java], {php}/backend/application/src/main/java/nl/tijsbeek/services/AuthenticationServiceImpl.java[AuthenticationServiceImpl.java], {php}/backend/infrastructure/src/main/java/nl/tijsbeek/repositories/domain/AccountRepositoryImpl.java[AccountRepositoryImpl.java], {php}/backend/infrastructure/src/main/java/nl/tijsbeek/security/Pbkdf2PasswordHasher.java[Pbkdf2PasswordHasher.java], {php}/backend/infrastructure/src/main/java/nl/tijsbeek/security/JwtTokenIssuer.java[JwtTokenIssuer.java], {php}/backend/web/src/main/java/nl/tijsbeek/dto/response/AuthResponse.java[AuthResponse.java].
+* *Request authentication* — {php}/backend/web/src/main/java/nl/tijsbeek/config/SecurityConfig.java[SecurityConfig.java], {php}/backend/web/src/main/java/nl/tijsbeek/config/BearerAuthentication.java[BearerAuthentication.java], {php}/frontend/src/providers/AuthProvider.tsx[AuthProvider.tsx].
+* *GitHub login* — {php}/backend/web/src/main/java/nl/tijsbeek/config/GitHubOAuthConfig.java[GitHubOAuthConfig.java], {php}/backend/web/src/main/java/nl/tijsbeek/security/GitHubOAuthHandler.java[GitHubOAuthHandler.java], {php}/backend/web/src/main/java/nl/tijsbeek/security/GitHubHandoffTickets.java[GitHubHandoffTickets.java], {php}/frontend/src/GitHubCallbackPage.tsx[GitHubCallbackPage.tsx], {php}/backend/web/src/main/java/nl/tijsbeek/controller/GitHubAuthController.java[GitHubAuthController.java].
+* *Boards* — {php}/backend/application/src/main/java/nl/tijsbeek/services/BoardServiceImpl.java[BoardServiceImpl.java], {php}/backend/domain/src/main/java/nl/tijsbeek/entities/EntityDefaults.java[EntityDefaults.java], {php}/backend/infrastructure/src/main/java/nl/tijsbeek/repositories/domain/BoardRepositoryImpl.java[BoardRepositoryImpl.java], {php}/backend/web/src/main/java/nl/tijsbeek/dto/response/BoardResponse.java[BoardResponse.java].
+* *Collaboration* — {php}/backend/web/src/main/java/nl/tijsbeek/controller/BoardMembershipController.java[BoardMembershipController.java], {php}/backend/application/src/main/java/nl/tijsbeek/services/BoardMembershipService.java[BoardMembershipService.java], {php}/backend/application/src/main/java/nl/tijsbeek/services/BoardAccessPolicy.java[BoardAccessPolicy.java], {php}/backend/infrastructure/src/main/java/nl/tijsbeek/repositories/jpa/BoardJpaRepository.java[BoardJpaRepository.java].
+* *View settings* — {php}/backend/domain/src/main/java/nl/tijsbeek/entities/BoardView.java[BoardView.java], {php}/backend/domain/src/main/java/nl/tijsbeek/entities/FilterRule.java[FilterRule.java], {php}/backend/application/src/main/java/nl/tijsbeek/services/BoardViewServiceImpl.java[BoardViewServiceImpl.java], {php}/backend/application/src/main/java/nl/tijsbeek/services/Ordering.java[Ordering.java], {php}/backend/application/src/main/java/nl/tijsbeek/services/BoardStatusServiceImpl.java[BoardStatusServiceImpl.java].
+* *View results* — {php}/backend/web/src/main/java/nl/tijsbeek/controller/ViewController.java[ViewController.java], {php}/backend/infrastructure/src/main/java/nl/tijsbeek/repositories/jpa/TaskViewQueriesImpl.java[TaskViewQueriesImpl.java], {php}/backend/application/src/main/java/nl/tijsbeek/services/TaskGroupingServiceImpl.java[TaskGroupingServiceImpl.java], {php}/backend/web/src/main/java/nl/tijsbeek/dto/response/TaskViewResponse.java[TaskViewResponse.java].
+* *Browser application* — {php}/frontend/src/main.tsx[main.tsx], {php}/frontend/src/BoardPage.tsx[BoardPage.tsx], {php}/frontend/src/providers/BoardViewsProvider.tsx[BoardViewsProvider.tsx], {php}/frontend/src/providers/TasksProvider.tsx[TasksProvider.tsx], {php}/frontend/src/components/boards/BoardLayout.tsx[BoardLayout.tsx], {php}/frontend/wrangler.jsonc[wrangler.jsonc].
+* *Errors and integration tests* — {php}/backend/web/src/main/java/nl/tijsbeek/errors/GlobalExceptionHandler.java[GlobalExceptionHandler.java], {php}/backend/web/src/test/java/nl/tijsbeek/integration/controller/BoardAccessIntegrationTest.java[BoardAccessIntegrationTest.java], {php}/backend/web/src/test/java/nl/tijsbeek/integration/controller/BoardViewOrderIntegrationTest.java[BoardViewOrderIntegrationTest.java], {php}/backend/web/src/test/java/nl/tijsbeek/integration/controller/GitHubAuthIntegrationTest.java[GitHubAuthIntegrationTest.java].
+
+==== Photography · 7b7b5e8e2e
+
+* *Composition and dependencies* — {photo}/Website/Program.cs[Program.cs], {photo}/Application/Application.csproj[Application.csproj], {photo}/Application/services/ImageService.cs[ImageService.cs], {photo}/Application/interfaces/infrastructure/repositories/IImageRepository.cs[IImageRepository.cs].
+* *Project overview* — {photo}/Domain/entities/Project.cs[Project.cs], {photo}/Domain/website/ProjectIndexViewModel.cs[ProjectIndexViewModel.cs], {photo}/Application/interfaces/website/IProjectIndexService.cs[IProjectIndexService.cs], {photo}/Website/Pages/Projects/Index.cshtml.cs[Index.cshtml.cs].

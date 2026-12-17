@@ -12,6 +12,10 @@ public interface AccountRepository {
 
     Optional<Account> findByEmail(String email);
 
+    /**
+     * This verifies the credentials of an account.
+     * This includes checking if the password matches the hashed password stored in the database.
+     */
     Optional<Account> findByCredentials(String email, String password);
 
     Account save(Account account);

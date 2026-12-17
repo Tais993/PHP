@@ -1,0 +1,26 @@
+@startuml
+!include <C4/C4_Component>
+
+HIDE_STEREOTYPE()
+
+title C3 - Backend API - Task Update
+LAYOUT_TOP_DOWN()
+
+Container(web, "Web Application", "React / TypeScript", "Submits the fields the user changed.")
+
+Container_Boundary(api, "Backend API - Java / Spring Boot") {
+    Component(controller, "Task Controller", "Web layer", "Maps HTTP requests and responses.")
+    Component(service, "Task Service", "Application layer", "Checks edit access and applies the update.")
+    Component(task, "Task", "Domain layer", "Checks that an assigned status belongs to the task's board.")
+    Component(repo, "Task Repository Adapter", "Infrastructure layer", "Implements TaskRepository and maps JPA entities.")
+}
+
+ContainerDb(db, "Application Database", "PostgreSQL", "Persists tasks and board data.")
+
+Rel_R(web, controller, "Submits a task update", "PATCH /api/tasks/{id}")
+Rel_D(controller, service, "Calls updateTask() via TaskService")
+Rel_L(service, task, "Applies supplied changes")
+Rel_D(service, repo, "Loads and saves through TaskRepository")
+Rel_D(repo, db, "Saves through TaskJpaRepository", "Spring Data JPA")
+
+@enduml

@@ -1,0 +1,40 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #335674
+skinparam DefaultFontColor #16354A
+skinparam BackgroundColor white
+skinparam RoundCorner 8
+skinparam defaultBackgroundColor #E6F0FA
+skinparam defaultBorderColor #47718B
+skinparam sequenceMessageAlign center
+actor User
+participant "Browser / React" as R
+participant "PHP web" as W
+participant GitHub as G
+participant "Application" as A
+participant "Handoff tickets" as T
+User -> R : Sign in with GitHub
+R -> W : Start OAuth
+W --> R : Redirect
+R -> G : Authorise
+G --> R : Redirect to callback
+R -> W : Callback with code and state
+W -> G : Exchange code and get identity
+W -> A : Resolve provider and subject
+opt New identity
+A -> W : Request primary email
+W -> G : Retrieve emails
+G --> W : Email records
+W --> A : Verified primary email
+end
+A --> W : Account ID
+W -> T : Create ticket
+W --> R : Redirect with #ticket
+R -> W : POST /auth/github/exchange
+W -> T : Consume once
+T --> W : Account ID
+W -> A : Issue session
+W --> R : AuthResponse
+@enduml

@@ -1,0 +1,39 @@
+@startuml
+title Personal Home Page - Task Update Architecture
+
+top to bottom direction
+skinparam packageStyle rectangle
+skinparam componentStyle rectangle
+
+package "Web Layer" {
+    component "TaskController" as Controller
+}
+
+package "Application / Logic Layer" {
+    component "TaskService" as Service <<interface>>
+    component "TaskServiceImpl" as ServiceImpl
+    component "TaskRepository" as Repository <<interface>>
+}
+
+package "Domain Layer" {
+    component "Task" as Task
+}
+
+package "Infrastructure Layer" {
+    component "TaskRepositoryImpl" as RepositoryImpl
+    component "TaskJpaRepository" as JpaRepository
+}
+
+database "PostgreSQL" as Database
+
+Controller --> Service : updateTask()
+ServiceImpl ..|> Service
+ServiceImpl --> Repository : save()
+ServiceImpl --> Task : setStatus()
+
+RepositoryImpl ..|> Repository
+RepositoryImpl --> JpaRepository : save(TaskJPA)
+RepositoryImpl --> Task : maps result
+JpaRepository --> Database
+
+@enduml

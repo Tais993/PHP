@@ -1,0 +1,24 @@
+@startuml
+!include <C4/C4_Container>
+
+HIDE_STEREOTYPE()
+
+title C2 - Containers - Personal Home Page
+LAYOUT_TOP_DOWN()
+
+Person(user, "User", "Manages tasks on personal and shared boards.")
+
+System_Boundary(php, "Personal Home Page") {
+    Container(web, "Web Application", "React / TypeScript", "Displays boards, views and tasks in the browser.")
+    Container(api, "Backend API", "Java / Spring Boot", "Checks permissions and handles board and task requests.")
+    ContainerDb(db, "Application Database", "PostgreSQL", "Stores account, board and task data.")
+}
+
+System_Ext(github, "GitHub", "Optional sign-in provider.")
+
+Rel_D(user, web, "Opens boards and edits tasks", "Web browser")
+Rel_R(web, api, "Retrieves and changes board data", "REST / JSON")
+Rel_D(api, db, "Reads and writes application data", "SQL")
+Rel_U(api, github, "Resolves external identity during sign-in", "OAuth 2.0 / HTTPS")
+
+@enduml

@@ -1,0 +1,25 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #335674
+skinparam DefaultFontColor #16354A
+skinparam BackgroundColor white
+skinparam RoundCorner 8
+skinparam defaultBackgroundColor #E6F0FA
+skinparam defaultBorderColor #47718B
+skinparam sequenceMessageAlign center
+actor User
+rectangle "PHP" {
+rectangle "React + TypeScript\nBrowser" as UI
+rectangle "Spring Boot\nJava API" as API #D8F3EC
+database PostgreSQL as DB
+}
+cloud "Static asset host\nCloudflare configuration" as Host
+cloud GitHub
+User --> UI
+Host -> UI : built files
+UI --> API : HTTP /api • JSON
+API --> DB : JPA and JDBC
+API -> GitHub : OAuth and email lookup
+@enduml

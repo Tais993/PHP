@@ -1,0 +1,30 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #335674
+skinparam DefaultFontColor #16354A
+skinparam BackgroundColor white
+skinparam RoundCorner 8
+skinparam defaultBackgroundColor #E6F0FA
+skinparam defaultBorderColor #47718B
+skinparam sequenceMessageAlign center
+rectangle "AuthProvider" as A
+rectangle "ProtectedLayout" as P
+rectangle "BoardsContext" as B
+rectangle "BoardPage" as Page
+rectangle "BoardViewsProvider\nSelection and settings" as V #D8F3EC
+rectangle "TasksProvider\nGroups and pending saves" as T #D8F3EC
+rectangle "BoardLayout" as L
+rectangle "BoardColumn" as C
+rectangle "TaskDetailPanel" as D
+A --> P : authenticated route
+P --> Page : board URL
+B -> Page : available boards
+Page --> V : board and view IDs
+V --> T : selected view
+T --> L : grouped tasks
+Page ..> L : task ID and path
+L --> C : one per group
+L --> D : selected task
+@enduml

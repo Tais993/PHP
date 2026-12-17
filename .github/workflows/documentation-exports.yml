@@ -41,14 +41,8 @@ jobs:
         run: gem install --no-document asciidoctor-pdf:2.3.27 rouge:5.1.0
       - name: Render PlantUML diagrams
         run: ./backend/gradlew -p .docs renderDiagrams
-      - name: Export PDF
-        run: >-
-          asciidoctor-pdf --failure-level WARN
-          -r ./.docs/pdf/svg-text-spacing.rb
-          -a source-highlighter=rouge
-          -a imagesdir=../images
-          -D .docs/build/exports
-          .docs/modules/ROOT/pages/task-creation-flow.adoc
+      - name: Export Antora pages as PDFs
+        run: bash .docs/pdf/export-pages.sh
       - name: Export standalone HTML
         run: >-
           asciidoctor --failure-level WARN
@@ -59,11 +53,15 @@ jobs:
           -a 'icons!'
           -D .docs/build/exports
           .docs/modules/ROOT/pages/task-creation-flow.adoc
-      - name: Upload document exports
+      - name: Upload PDF exports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: documentation-pdfs
+          path: .docs/build/exports/pdf/
+          if-no-files-found: error
+      - name: Upload standalone HTML
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: task-creation-flow
-          path: |
-            .docs/build/exports/task-creation-flow.pdf
-            .docs/build/exports/task-creation-flow.html
+          path: .docs/build/exports/task-creation-flow.html
           if-no-files-found: error

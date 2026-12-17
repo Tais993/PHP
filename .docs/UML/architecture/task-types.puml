@@ -1,0 +1,42 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #335674
+skinparam DefaultFontColor #16354A
+skinparam BackgroundColor white
+skinparam RoundCorner 8
+skinparam defaultBackgroundColor #E6F0FA
+skinparam defaultBorderColor #47718B
+skinparam sequenceMessageAlign center
+hide empty members
+class UpdateTaskRequest <<web>> {
+ status : JsonNullable<Long>
+ statusToFieldUpdate()
+}
+class FieldUpdate <<application>> {
+ supplied : boolean
+ value : T
+}
+class TaskServiceImpl <<application>>
+class Task <<domain>> #FCEBD3 {
+ boardId : Long
+ statusId : Long
+ setStatus(BoardStatus)
+ getStatus()
+}
+class BoardStatus <<domain>> {
+ id : Long
+ boardId : Long
+}
+class TaskResponse <<web>> {
+ fromDomain(Task)
+}
+class StatusResponse <<web>>
+UpdateTaskRequest ..> FieldUpdate : converts to
+TaskServiceImpl ..> FieldUpdate : reads
+TaskServiceImpl --> Task : changes
+Task --> "0..1" BoardStatus : statusDetails
+TaskResponse ..> Task : reads
+TaskResponse --> "0..1" StatusResponse : status
+@enduml

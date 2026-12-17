@@ -1,0 +1,18 @@
+@startuml
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam ArrowColor #335674
+skinparam DefaultFontColor #16354A
+skinparam BackgroundColor white
+skinparam RoundCorner 8
+skinparam defaultBackgroundColor #E6F0FA
+skinparam defaultBorderColor #47718B
+skinparam sequenceMessageAlign center
+left to right direction
+actor "User" as U
+rectangle "Personal Home Page\nManage tasks and share boards" as P #D8F3EC
+rectangle "GitHub\nIdentity provider" as G #FCEBD3
+U --> P : opens boards
+P --> G : optional sign-in
+@enduml

@@ -1,0 +1,16 @@
+@startuml
+!include <C4/C4_Context>
+
+HIDE_STEREOTYPE()
+
+title C1 - System Context - Personal Home Page
+LAYOUT_LEFT_RIGHT()
+
+Person(user, "User", "Organises tasks on personal and shared boards.")
+System(php, "Personal Home Page", "Manages tasks, board memberships and saved views.")
+System_Ext(github, "GitHub", "Optional sign-in provider.")
+
+Rel(user, php, "Manages tasks and shares boards", "Web browser")
+Rel(php, github, "Verifies GitHub identity during sign-in", "OAuth 2.0")
+
+@enduml

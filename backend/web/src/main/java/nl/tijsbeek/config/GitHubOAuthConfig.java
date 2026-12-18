@@ -1,6 +1,12 @@
 package nl.tijsbeek.config;
 
 import nl.tijsbeek.security.GitHubOAuthHandler;
+import nl.tijsbeek.security.GitHubLinkIntents;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
+import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -47,7 +53,7 @@ class GitHubOAuthConfig {
     @Bean
     @Order(1)
     SecurityFilterChain gitHubOAuthSecurity(HttpSecurity http, ClientRegistrationRepository registrations,
-                                            GitHubOAuthHandler handler,
+                                            GitHubOAuthHandler handler, GitHubLinkIntents linkIntents,
                                             @Value("${app.auth.github.authorization-base-path}") String authorizationBasePath,
                                             @Value("${app.auth.github.callback-path}") String callbackPath) {
 
@@ -75,13 +81,41 @@ class GitHubOAuthConfig {
         return http.authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
                 .oauth2Login(oauth -> oauth
                         .loginPage(authorizationPath)
-                        .authorizationEndpoint(endpoint -> endpoint.baseUri(authorizationBasePath))
+                        .authorizationEndpoint(endpoint -> endpoint
+                                .authorizationRequestResolver(linkResolver(registrations, authorizationBasePath))
+                                .authorizationRequestRepository(linkIntents))
                         .clientRegistrationRepository(registrations)
                         .authorizedClientRepository(authorizedClients)
                         .redirectionEndpoint(endpoint -> endpoint.baseUri(callbackPath))
                         .successHandler((request, response, authentication) -> handler.success(request, response,
-                                authorizedClients.loadAuthorizedClient(GITHUB, authentication, request)))
+                                authorizedClients.loadAuthorizedClient(GITHUB, authentication, request),
+                                ((OAuth2User) authentication.getPrincipal()).getAttribute("login")))
                         .failureHandler(handler::failure))
                 .build();
+    }
+
+    private OAuth2AuthorizationRequestResolver linkResolver(ClientRegistrationRepository registrations, String basePath) {
+        var delegate = new DefaultOAuth2AuthorizationRequestResolver(registrations, basePath);
+        return new OAuth2AuthorizationRequestResolver() {
+            @Override
+            public OAuth2AuthorizationRequest resolve(HttpServletRequest request) {
+                return bindIntent(request, delegate.resolve(request));
+            }
+
+            @Override
+            public OAuth2AuthorizationRequest resolve(HttpServletRequest request, String registrationId) {
+                return bindIntent(request, delegate.resolve(request, registrationId));
+            }
+
+            private OAuth2AuthorizationRequest bindIntent(HttpServletRequest request, OAuth2AuthorizationRequest authorization) {
+                String intent = request.getParameter(GitHubLinkIntents.PARAMETER);
+                if (authorization == null || intent == null) {
+                    return authorization;
+                }
+                return OAuth2AuthorizationRequest.from(authorization)
+                        .attributes(attributes -> attributes.put(GitHubLinkIntents.PARAMETER, intent))
+                        .build();
+            }
+        };
     }
 }

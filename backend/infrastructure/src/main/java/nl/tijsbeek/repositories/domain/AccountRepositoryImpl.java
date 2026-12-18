@@ -78,6 +78,24 @@ public class AccountRepositoryImpl implements AccountRepository {
 
     @Override
     @Transactional
+    public Optional<Account> updateEmail(long id, String email) {
+        return jpaRepository.findById(id).map(entity -> {
+            entity.setEmail(email);
+            try {
+                jpaRepository.flush();
+            } catch (DataIntegrityViolationException exception) {
+                if (exception.getCause() instanceof ConstraintViolationException violation
+                        && UNIQUE_EMAIL_CONSTRAINT.equals(violation.getConstraintName())) {
+                    throw new DuplicateAccountEmailException(exception);
+                }
+                throw exception;
+            }
+            return AccountMapper.toDomain(entity);
+        });
+    }
+
+    @Override
+    @Transactional
     public void deleteById(long id) {
         try {
             jpaRepository.removeNonOwnerMemberships(id);

@@ -29,11 +29,15 @@ public class ExternalIdentityJPA {
     @Column(name = "account_id", nullable = false)
     private long accountId;
 
+    @Column(columnDefinition = "text")
+    private String login;
+
     protected ExternalIdentityJPA() {
         // Required by JPA
     }
 
-    public ExternalIdentityJPA(long accountId, ExternalIdentityProvider provider, String subject) {
+    public ExternalIdentityJPA(long accountId, ExternalIdentityProvider provider, String subject, String login) {
+        this.login = login;
         this.accountId = accountId;
         this.provider = provider;
         this.subject = subject;
@@ -45,6 +49,10 @@ public class ExternalIdentityJPA {
 
     public ExternalIdentityProvider getProvider() {
         return provider;
+    }
+
+    public String getLogin() {
+        return login;
     }
 
     public String getSubject() {

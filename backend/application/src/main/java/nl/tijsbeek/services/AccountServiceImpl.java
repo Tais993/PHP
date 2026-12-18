@@ -1,6 +1,7 @@
 package nl.tijsbeek.services;
 
 import nl.tijsbeek.entities.Account;
+import nl.tijsbeek.exceptions.AccountNotFoundException;
 import nl.tijsbeek.interfaces.repositories.AccountRepository;
 import nl.tijsbeek.interfaces.services.AccountService;
 import org.springframework.stereotype.Service;
@@ -17,6 +18,17 @@ public class AccountServiceImpl implements AccountService {
     @Override
     public Account createAccount(String email, String encodedPassword) {
         return accountRepository.save(new Account(null, email, encodedPassword));
+    }
+
+    @Override
+    public Account getAccount(long accountId) {
+        return accountRepository.findById(accountId).orElseThrow(AccountNotFoundException::new);
+    }
+
+    @Override
+    public Account updateEmail(long accountId, String email) {
+        return accountRepository.updateEmail(accountId, Account.normalizeEmail(email))
+                .orElseThrow(AccountNotFoundException::new);
     }
 
     @Override

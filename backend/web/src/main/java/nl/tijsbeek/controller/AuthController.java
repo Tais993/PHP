@@ -8,13 +8,9 @@ import nl.tijsbeek.interfaces.services.AuthenticationService;
 import nl.tijsbeek.results.AuthenticationResult;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.validation.FieldError;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -50,16 +46,5 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteAccount(@AuthenticationPrincipal Long accountId) {
         accountService.deleteAccount(accountId);
-    }
-
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ProblemDetail handleInvalidRequest(MethodArgumentNotValidException exception) {
-        FieldError error = exception.getBindingResult().getFieldError("email");
-        if (error == null) {
-            return exception.getBody();
-        }
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, error.getDefaultMessage());
-        problem.setProperty("field", error.getField());
-        return problem;
     }
 }

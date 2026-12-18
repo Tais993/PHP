@@ -21,6 +21,7 @@ public class GitHubHandoffTickets {
     private final Map<String, Ticket> tickets = new HashMap<>();
     private final SecureRandom random = new SecureRandom();
     private final Clock clock;
+    private final Duration lifetime;
 
     @Autowired
     public GitHubHandoffTickets() {
@@ -28,7 +29,12 @@ public class GitHubHandoffTickets {
     }
 
     GitHubHandoffTickets(Clock clock) {
+        this(clock, LIFETIME);
+    }
+
+    GitHubHandoffTickets(Clock clock, Duration lifetime) {
         this.clock = clock;
+        this.lifetime = lifetime;
     }
 
     synchronized Optional<String> create(long accountId) {
@@ -48,7 +54,7 @@ public class GitHubHandoffTickets {
 
         } while (tickets.containsKey(value));
 
-        tickets.put(value, new Ticket(accountId, now.plus(LIFETIME)));
+        tickets.put(value, new Ticket(accountId, now.plus(lifetime)));
         return Optional.of(value);
     }
 

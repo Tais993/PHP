@@ -30,6 +30,9 @@ public class WebConfig {
         cors.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        CorsConfiguration linkCors = new CorsConfiguration(cors);
+        linkCors.setAllowCredentials(true);
+        source.registerCorsConfiguration("/account/github/link", linkCors);
         source.registerCorsConfiguration("/**", cors);
         return source;
     }

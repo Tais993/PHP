@@ -27,6 +27,7 @@ import org.springframework.test.context.TestConstructor;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -43,7 +44,9 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -247,9 +250,75 @@ class GitHubAuthIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void updatesOnlyTheAuthenticatedAccountAndValidatesEmail() throws Exception {
+        JsonNode session = exchangeSession(ticketFrom(complete(start())));
+        String bearer = "Bearer " + session.path("accessToken").asString();
+        mockMvc.perform(get("/api/account").contextPath("/api")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/account/github/link").contextPath("/api")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/account/github").contextPath("/api")).andExpect(status().isUnauthorized());
+
+        updateEmail(bearer, "invalid").andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("email"));
+        updateEmail(bearer, " BOARD-OWNER@Example.COM ").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.field").value("email"));
+        updateEmail(bearer, " NEW@Example.COM ").andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("new@example.com"));
+        mockMvc.perform(get("/api/account").contextPath("/api").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.email").value("new@example.com"))
+                .andExpect(jsonPath("$.githubConnected").value(true)).andExpect(jsonPath("$.githubLogin").value("octocat"));
+        assertThat(jdbc.queryForObject("SELECT email FROM account WHERE id = ?", String.class, ownerAccountId()))
+                .isEqualTo("board-owner@example.com");
+    }
+
+    @Test
+    void linksOnlyTheAccountThatStartedOAuthAndUnlinksOnlyTheCaller() throws Exception {
+        long other = createAccount("other@example.com");
+        String settings = "https://frontend.example/account/settings#";
+
+        complete(startLink(ownerAccountId())).andExpect(redirectedUrl(settings + "github=linked"));
+        assertThat(EMAIL_REQUESTS).hasValue(0);
+        complete(startLink(other)).andExpect(redirectedUrl(settings + "error=github_identity_conflict"));
+        mockMvc.perform(asAccount(delete("/api/account/github").contextPath("/api"), other))
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT account_id FROM account_identity", Long.class)).isEqualTo(ownerAccountId());
+        performAsOwner(mockMvc, delete("/api/account/github").contextPath("/api"))
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM account_identity", Long.class)).isZero();
+    }
+
+    @Test
+    void displaysLegacyConnectionAndCapturesLoginOnTheNextSignIn() throws Exception {
+        jdbc.update("INSERT INTO account_identity (provider, subject, account_id) VALUES ('GITHUB', ?, ?)",
+                SUBJECT, ownerAccountId());
+
+        performAsOwner(mockMvc, get("/api/account").contextPath("/api"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.githubConnected").value(true))
+                .andExpect(jsonPath("$.githubLogin").doesNotExist());
+        exchangeSession(ticketFrom(complete(start())));
+        performAsOwner(mockMvc, get("/api/account").contextPath("/api"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.githubLogin").value("octocat"));
+        assertThat(EMAIL_REQUESTS).hasValue(0);
+    }
+
+    private ResultActions updateEmail(String bearer, String email) throws Exception {
+        return mockMvc.perform(patch("/api/account").contextPath("/api")
+                .header(HttpHeaders.AUTHORIZATION, bearer).contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.createObjectNode().put("email", email).put("accountId", ownerAccountId()).toString()));
+    }
+
+    private Authorization startLink(long accountId) throws Exception {
+        var result = mockMvc.perform(asAccount(post("/api/account/github/link").contextPath("/api"), accountId))
+                .andExpect(status().isOk()).andReturn();
+        String url = objectMapper.readTree(result.getResponse().getContentAsString()).path("authorizationUrl").asString();
+        return start(get(URI.create(url)).contextPath("/api").session((MockHttpSession) result.getRequest().getSession(false)));
+    }
+
     private Authorization start() throws Exception {
-        var result = mockMvc.perform(get("/api" + AUTHORIZATION_BASE_PATH + "/github").contextPath("/api"))
-                .andExpect(status().isFound()).andReturn();
+        return start(get("/api" + AUTHORIZATION_BASE_PATH + "/github").contextPath("/api"));
+    }
+
+    private Authorization start(MockHttpServletRequestBuilder request) throws Exception {
+        var result = mockMvc.perform(request).andExpect(status().isFound()).andReturn();
         var params = UriComponentsBuilder.fromUri(URI.create(result.getResponse().getRedirectedUrl()))
                 .build().getQueryParams();
         assertThat(params.getFirst("scope")).isEqualTo("user:email");

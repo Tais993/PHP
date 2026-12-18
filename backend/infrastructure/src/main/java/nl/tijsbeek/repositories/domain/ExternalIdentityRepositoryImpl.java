@@ -32,6 +32,23 @@ public class ExternalIdentityRepositoryImpl implements ExternalIdentityRepositor
     }
 
     @Override
+    public Optional<ExternalIdentity> findByAccount(long accountId, ExternalIdentityProvider provider) {
+        return jpaRepository.findByAccountIdAndProvider(accountId, provider).map(ExternalIdentityMapper::toDomain);
+    }
+
+    @Override
+    @Transactional
+    public void deleteByAccount(long accountId, ExternalIdentityProvider provider) {
+        jpaRepository.deleteByAccount(accountId, provider);
+    }
+
+    @Override
+    @Transactional
+    public int updateLogin(ExternalIdentity identity) {
+        return jpaRepository.updateLogin(identity.accountId(), identity.provider(), identity.subject(), identity.login());
+    }
+
+    @Override
     @Transactional
     public void add(ExternalIdentity identity) {
         try {
@@ -39,7 +56,8 @@ public class ExternalIdentityRepositoryImpl implements ExternalIdentityRepositor
             entityManager.flush();
 
         } catch (ConstraintViolationException exception) {
-            if ("account_identity_pkey".equals(exception.getConstraintName())) {
+            if ("account_identity_pkey".equals(exception.getConstraintName())
+                    || "account_identity_account_provider_unique".equals(exception.getConstraintName())) {
                 throw new ExternalIdentityConflictException(exception);
             }
             throw exception;

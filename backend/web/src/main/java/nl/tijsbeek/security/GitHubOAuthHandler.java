@@ -3,6 +3,7 @@ package nl.tijsbeek.security;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import nl.tijsbeek.entities.ExternalIdentityProvider;
+import nl.tijsbeek.exceptions.AccountNotFoundException;
 import nl.tijsbeek.exceptions.DomainValidationException;
 import nl.tijsbeek.exceptions.DuplicateAccountEmailException;
 import nl.tijsbeek.exceptions.ExternalIdentityConflictException;
@@ -29,8 +30,10 @@ public class GitHubOAuthHandler {
     private final GitHubEmails emails;
     private final GitHubHandoffTickets tickets;
     private final URI frontendCallback;
+    private final GitHubLinkIntents linkIntents;
 
     GitHubOAuthHandler(ExternalAuthenticationService authentication, GitHubEmails emails, GitHubHandoffTickets tickets,
+                       GitHubLinkIntents linkIntents,
                        @Value("${app.auth.github.frontend-callback-uri}") URI frontendCallback) {
         if (!frontendCallback.isAbsolute() || frontendCallback.getHost() == null
                 || !Set.of("http", "https").contains(frontendCallback.getScheme())
@@ -41,10 +44,29 @@ public class GitHubOAuthHandler {
         this.authentication = authentication;
         this.emails = emails;
         this.tickets = tickets;
+        this.linkIntents = linkIntents;
         this.frontendCallback = frontendCallback;
     }
 
-    public void success(HttpServletRequest request, HttpServletResponse response, OAuth2AuthorizedClient client) {
+    public void success(HttpServletRequest request, HttpServletResponse response,
+                        OAuth2AuthorizedClient client, String login) {
+        if (request.getAttribute(GitHubLinkIntents.PARAMETER) instanceof String intent) {
+            var accountId = linkIntents.consume(intent, request);
+            clearSession(request);
+            if (accountId.isEmpty() || client == null) {
+                redirectToSettings(response, "error=github_link_expired");
+                return;
+            }
+            try {
+                authentication.link(accountId.get(), ExternalIdentityProvider.GITHUB, client.getPrincipalName(), login);
+                redirectToSettings(response, "github=linked");
+            } catch (ExternalIdentityConflictException _) {
+                redirectToSettings(response, "error=github_identity_conflict");
+            } catch (AccountNotFoundException _) {
+                redirectToSettings(response, ERROR_GITHUB_FAILED);
+            }
+            return;
+        }
         clearSession(request);
         if (client == null) {
             redirect(response, ERROR_GITHUB_FAILED);
@@ -52,7 +74,7 @@ public class GitHubOAuthHandler {
         }
 
         try {
-            long accountId = authentication.resolve(ExternalIdentityProvider.GITHUB, client.getPrincipalName(),
+            long accountId = authentication.resolve(ExternalIdentityProvider.GITHUB, client.getPrincipalName(), login,
                     () -> emails.findVerifiedPrimary(client));
             redirect(response, tickets.create(accountId).map(ticket -> "ticket=" + ticket)
                     .orElse("error=github_unavailable"));
@@ -71,7 +93,12 @@ public class GitHubOAuthHandler {
         clearSession(request);
         boolean cancelled = exception instanceof OAuth2AuthenticationException oauth
                 && OAuth2ErrorCodes.ACCESS_DENIED.equals(oauth.getError().getErrorCode());
-        redirect(response, cancelled ? "error=github_cancelled" : ERROR_GITHUB_FAILED);
+        String result = cancelled ? "error=github_cancelled" : ERROR_GITHUB_FAILED;
+        if (request.getAttribute(GitHubLinkIntents.PARAMETER) instanceof String) {
+            redirectToSettings(response, result);
+        } else {
+            redirect(response, result);
+        }
     }
 
     public void unavailable(HttpServletResponse response) {
@@ -85,9 +112,17 @@ public class GitHubOAuthHandler {
         }
     }
 
+    private void redirectToSettings(HttpServletResponse response, String fragment) {
+        redirect(response, frontendCallback.resolve("/account/settings"), fragment);
+    }
+
     private void redirect(HttpServletResponse response, String fragment) {
+        redirect(response, frontendCallback, fragment);
+    }
+
+    private void redirect(HttpServletResponse response, URI destination, String fragment) {
         response.setStatus(HttpServletResponse.SC_SEE_OTHER);
-        response.setHeader(HttpHeaders.LOCATION, frontendCallback.toASCIIString() + "#" + fragment);
+        response.setHeader(HttpHeaders.LOCATION, destination.toASCIIString() + "#" + fragment);
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         response.setHeader("Referrer-Policy", "no-referrer");
     }

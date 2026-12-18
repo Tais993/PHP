@@ -16,5 +16,7 @@ public interface AccountRepository {
 
     Account save(Account account);
 
+    Optional<Account> updateEmail(long id, String email);
+
     void deleteById(long id);
 }

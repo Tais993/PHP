@@ -1,10 +1,15 @@
 package nl.tijsbeek.errors;
 
 import nl.tijsbeek.exceptions.*;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.net.URI;
@@ -12,7 +17,22 @@ import java.net.URI;
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception,
+                                                                  HttpHeaders headers, HttpStatusCode status,
+                                                                  WebRequest request) {
+        var error = exception.getBindingResult().getFieldError("email");
+        if (error == null) {
+            return super.handleMethodArgumentNotValid(exception, headers, status, request);
+        }
+
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, error.getDefaultMessage());
+        problem.setProperty("field", error.getField());
+        return handleExceptionInternal(exception, problem, headers, status, request);
+    }
+
     @ExceptionHandler({
+            AccountNotFoundException.class,
             TaskNotFoundException.class,
             BoardNotFoundException.class,
             BoardStatusNotFoundException.class,
@@ -40,7 +60,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return createProblem(HttpStatus.FORBIDDEN, exception.getMessage());
     }
 
-    @ExceptionHandler({DuplicateAccountEmailException.class, AccountOwnsBoardsException.class,
+    @ExceptionHandler(DuplicateAccountEmailException.class)
+    public ProblemDetail handleDuplicateEmail(DuplicateAccountEmailException exception) {
+        ProblemDetail problem = createProblem(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setProperty("field", "email");
+        return problem;
+    }
+
+    @ExceptionHandler({AccountOwnsBoardsException.class,
             BoardMembershipConflictException.class})
     public ProblemDetail handleConflict(RuntimeException exception) {
         return createProblem(HttpStatus.CONFLICT, exception.getMessage());

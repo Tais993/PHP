@@ -5,6 +5,7 @@ import nl.tijsbeek.entities.ExternalIdentity;
 import nl.tijsbeek.entities.ExternalIdentityProvider;
 import nl.tijsbeek.exceptions.AccountNotFoundException;
 import nl.tijsbeek.exceptions.DuplicateAccountEmailException;
+import nl.tijsbeek.exceptions.DuplicateAccountNameException;
 import nl.tijsbeek.exceptions.ExternalIdentityConflictException;
 import nl.tijsbeek.exceptions.VerifiedEmailRequiredException;
 import nl.tijsbeek.interfaces.repositories.AccountRepository;
@@ -53,21 +54,35 @@ public class ExternalAuthenticationServiceImpl implements ExternalAuthentication
                 .map(Account::normalizeEmail)
                 .orElseThrow(VerifiedEmailRequiredException::new);
         try {
-            return transaction.execute(status -> identities.find(provider, subject)
-                    .map(ExternalIdentity::accountId)
-                    .orElseGet(() -> createAccount(provider, subject, email, login)));
+            try {
+                return resolveNewIdentity(provider, subject, email, login, login);
+            } catch (DuplicateAccountNameException _) {
+                // A registration or GitHub sign-in can claim the preferred handle concurrently.
+                return resolveNewIdentity(provider, subject, email, login, null);
+            }
         } catch (DuplicateAccountEmailException | ExternalIdentityConflictException exception) {
             // A concurrent sign-in may have committed the identity while this transaction was creating it.
             return identities.find(provider, subject).map(ExternalIdentity::accountId).orElseThrow(() -> exception);
         }
     }
 
-    private long createAccount(ExternalIdentityProvider provider, String subject, String email, String login) {
+    private long resolveNewIdentity(ExternalIdentityProvider provider, String subject, String email, String login,
+                                    String preferredName) {
+        return transaction.execute(status -> identities.find(provider, subject)
+                .map(ExternalIdentity::accountId)
+                .orElseGet(() -> createAccount(provider, subject, email, login, preferredName)));
+    }
+
+    private long createAccount(ExternalIdentityProvider provider, String subject, String email, String login,
+                               String preferredName) {
         if (accounts.findByEmail(email).isPresent()) {
             throw new DuplicateAccountEmailException();
         }
 
-        long accountId = accounts.save(Account.withoutPassword(null, email)).getId();
+        Account account = Account.isValidName(preferredName) && accounts.findByName(preferredName).isEmpty()
+                ? accounts.save(Account.withoutPassword(null, preferredName, email))
+                : accounts.createPasswordlessWithGeneratedName(email);
+        long accountId = account.getId();
         identities.add(new ExternalIdentity(accountId, provider, subject, login));
 
         return accountId;

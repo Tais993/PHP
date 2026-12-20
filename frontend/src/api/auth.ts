@@ -6,6 +6,8 @@ export type AuthCredentials = {
     password: string;
 };
 
+export type RegistrationCredentials = AuthCredentials & {name: string};
+
 export type AuthSession = {
     account: {id: number; email: string};
     accessToken: string;
@@ -15,7 +17,7 @@ export type AuthSession = {
 
 async function authenticate(
     path: string,
-    body: AuthCredentials | {ticket: string},
+    body: AuthCredentials | RegistrationCredentials | {ticket: string},
     fallbackMessage: string,
     signal?: AbortSignal,
 ): Promise<AuthSession> {
@@ -32,7 +34,7 @@ export function login(credentials: AuthCredentials, signal: AbortSignal): Promis
     return authenticate('auth/login', credentials, 'Could not sign in.', signal);
 }
 
-export function register(credentials: AuthCredentials, signal: AbortSignal): Promise<AuthSession> {
+export function register(credentials: RegistrationCredentials, signal: AbortSignal): Promise<AuthSession> {
     return authenticate('auth/register', credentials, 'Could not create an account.', signal);
 }
 

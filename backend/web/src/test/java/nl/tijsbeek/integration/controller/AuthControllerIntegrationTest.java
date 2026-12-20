@@ -24,7 +24,6 @@ import javax.crypto.spec.SecretKeySpec;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -121,7 +120,7 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
     void duplicateEmailReturnsConflictAndPreservesOriginalCredentials() throws Exception {
         credentials("/register", EMAIL, PASSWORD).andExpect(status().isCreated());
 
-        expectProblem(credentials("/register", " ADA@EXAMPLE.COM ", "a different password"), HttpStatus.CONFLICT)
+        expectProblem(registration(" ADA@EXAMPLE.COM ", "a different password", "second-ada"), HttpStatus.CONFLICT)
                 .andExpect(jsonPath("$.detail").value("An account with this email already exists"));
 
         credentials("/login", EMAIL, PASSWORD).andExpect(status().isOk());
@@ -143,7 +142,7 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
     @CsvSource(delimiter = '|', textBlock = """
             /register | {} | email
             /register | {"email":"invalid","password":"test password"} | email
-            /register | {"email":"ada@example.com","password":"short"} | password
+            /register | {"email":"ada@example.com","password":"short","name":"ada"} | password
             /login    | {"email":"ada@example.com","password":" "} | password
             /login    | {"email":"ada@example.com"} | password
             """)
@@ -159,6 +158,25 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
             """)
     void rejectsNonStringCredentials(String path, String body) throws Exception {
         expectProblem(authRequest(path, body), HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void requiresAStrictUniqueHandleDuringRegistration() throws Exception {
+        for (String name : new String[]{"", "ab", "Ada", " ada ", "ad_a", "áda", "a".repeat(33)}) {
+            var body = objectMapper.createObjectNode().put("email", EMAIL).put("password", PASSWORD).put("name", name);
+            expectProblem(authRequest("/register", body.toString()), HttpStatus.BAD_REQUEST)
+                    .andExpect(jsonPath("$.field").value("name"));
+        }
+        expectProblem(authRequest("/register", """
+                {"email":"ada@example.com","password":"test password"}
+                """), HttpStatus.BAD_REQUEST).andExpect(jsonPath("$.field").value("name"));
+
+        credentials("/register", EMAIL, PASSWORD).andExpect(status().isCreated());
+        assertThat(jdbcTemplate.queryForObject("SELECT name FROM account WHERE email = ?", String.class, EMAIL))
+                .isEqualTo("ada");
+        expectProblem(credentials("/register", "other@example.com", PASSWORD), HttpStatus.CONFLICT)
+                .andExpect(jsonPath("$.field").value("name"));
+        credentials("/login", EMAIL, PASSWORD).andExpect(status().isOk());
     }
 
     @Test
@@ -178,7 +196,15 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
     }
 
     private ResultActions credentials(String path, String email, String password) throws Exception {
-        return authRequest(path, objectMapper.writeValueAsString(Map.of("email", email, "password", password)));
+        if ("/register".equals(path)) {
+            return registration(email, password, "ada");
+        }
+        return authRequest(path, objectMapper.createObjectNode().put("email", email).put("password", password).toString());
+    }
+
+    private ResultActions registration(String email, String password, String name) throws Exception {
+        return authRequest("/register", objectMapper.createObjectNode()
+                .put("email", email).put("password", password).put("name", name).toString());
     }
 
     private ResultActions deleteAccount(String token) throws Exception {

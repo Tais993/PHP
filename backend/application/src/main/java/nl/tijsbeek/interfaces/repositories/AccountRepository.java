@@ -10,6 +10,12 @@ public interface AccountRepository {
 
     Optional<Account> findById(long id);
 
+    Optional<Account> findByName(String name);
+
+    Account createPasswordlessWithGeneratedName(String email);
+
+    Optional<Account> updateName(long id, String name);
+
     Optional<Account> findByEmail(String email);
 
     Optional<Account> findByCredentials(String email, String password);

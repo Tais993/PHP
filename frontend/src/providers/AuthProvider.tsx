@@ -101,6 +101,17 @@ export function AuthProvider({children}: Readonly<{ children: ReactNode }>) {
         setActive(next);
     }, [setActive]);
 
+    const updateSessionEmail = useCallback((email: string) => {
+        const current = currentSession.current;
+        if (!current || current.controller.signal.aborted || current.session.account.email === email) return;
+
+        const session = {...current.session, account: {...current.session.account, email}};
+        const next = {...current, session};
+        currentSession.current = next;
+        writeStoredSession({session, expiresAt: next.expiresAt});
+        setActive(next);
+    }, [setActive]);
+
     useEffect(() => {
         if (!active) {
             if (!currentSession.current) writeStoredSession(null);
@@ -125,8 +136,9 @@ export function AuthProvider({children}: Readonly<{ children: ReactNode }>) {
         session: active?.session ?? null,
         request: active?.request ?? signedOutRequest,
         setSession,
+        updateSessionEmail,
         signOut,
-    }), [active, setSession, signOut]);
+    }), [active, setSession, updateSessionEmail, signOut]);
 
     return (
         <AuthContext.Provider value={value}>

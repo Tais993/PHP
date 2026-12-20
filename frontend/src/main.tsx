@@ -9,6 +9,7 @@ import './index.css'
 import ProtectedLayout from './components/layout/ProtectedLayout.tsx';
 import Prototype from './prototype/Prototype.tsx'
 import BoardPage, {BoardIndex} from "./BoardPage.tsx";
+import AccountSettingsPage from './AccountSettingsPage.tsx';
 import BoardSettingsPage from './BoardSettingsPage.tsx';
 import LoginPage from './LoginPage.tsx';
 import RegisterPage from './RegisterPage.tsx';
@@ -23,6 +24,7 @@ createRoot(document.getElementById('root')!).render(
                     <Routes>
                         <Route element={<ProtectedLayout/>}>
                             <Route index element={<BoardIndex/>} />
+                            <Route path="account/settings" element={<AccountSettingsPage/>}/>
                             <Route path="boards" element={<BoardIndex/>}/>
                             <Route path="boards/:boardId/settings" element={<BoardSettingsPage/>}/>
                             <Route path="boards/:boardId" element={<BoardPage/>}>

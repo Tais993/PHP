@@ -30,9 +30,9 @@ describe('Account authentication', () => {
       cy.intercept('GET', '**/api/oauth2/authorization/github').as('githubStart');
     });
 
-    it('exchanges the GitHub ticket once and restores the requested page after reload', () => {
+    it('exchanges the GitHub ticket once and restores the requested settings page after reload', () => {
       const email = `github-${globalThis.crypto.randomUUID()}@example.com`;
-      const pathname = '/';
+      const pathname = '/account/settings';
       setGitHubIdentity(email);
       cy.intercept('POST', '**/api/auth/github/exchange', request => {
         request.on('response', ({statusCode, body}) => {
@@ -50,9 +50,9 @@ describe('Account authentication', () => {
       cy.location('pathname').should('eq', pathname);
       cy.location('search').should('eq', '?source=github');
       cy.location('hash').should('eq', '#settings');
-      cy.get('[data-cy="account-email"]').should('have.text', email);
+      cy.get('input[name="email"]').should('have.value', email);
       cy.reload();
-      cy.get('[data-cy="account-email"]').should('have.text', email);
+      cy.get('input[name="email"]').should('have.value', email);
       cy.get('@githubExchange.all').should('have.length', 1);
     });
 

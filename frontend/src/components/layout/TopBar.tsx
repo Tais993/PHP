@@ -1,17 +1,19 @@
 import {Button, Divider, Group, Menu, Text} from "@mantine/core";
-import {Link} from "react-router";
+import {Link, useLocation} from "react-router";
 import AddBoardButton from "../buttons/AddBoardButton.tsx";
 import {useAuth} from "../../providers/AuthContext.ts";
 
 export default function TopBar() {
     const {session, signOut} = useAuth();
+    const {pathname} = useLocation();
+    const boardPath = pathname.match(/^\/boards\/\d+(?=\/|$)/)?.[0];
 
     return (
         <>
             <Group
                 h={64}
                 px={{base: 'xs', sm: 'md'}}
-                gap="xs"
+                gap={4}
                 justify="space-between"
                 wrap="nowrap"
             >
@@ -26,17 +28,17 @@ export default function TopBar() {
                         visibleFrom="sm"
                     />
 
-                    <Button variant="subtle" color="gray" component={Link} to="/boards" visibleFrom="xs">
+                    <Button variant="subtle" color="gray" component={Link} to="/boards" visibleFrom="sm">
                         All boards
                     </Button>
 
-                    <Button variant="subtle" color="gray" component={Link} to="/prototype" visibleFrom="xs">
+                    <Button variant="subtle" color="gray" component={Link} to="/prototype" visibleFrom="sm">
                         Prototype
                     </Button>
 
                     <Menu>
                         <Menu.Target>
-                            <Button variant="subtle" color="gray" hiddenFrom="xs" px="xs">Navigate</Button>
+                            <Button variant="subtle" color="gray" hiddenFrom="sm" px="xs">Navigate</Button>
                         </Menu.Target>
                         <Menu.Dropdown>
                             <Menu.Item component={Link} to="/boards">All boards</Menu.Item>
@@ -45,13 +47,21 @@ export default function TopBar() {
                     </Menu>
                 </Group>
 
-                <Group gap="xs" wrap="nowrap" style={{minWidth: 0}}>
+                <Group gap={4} wrap="nowrap" style={{minWidth: 0}}>
                     {session ? (
                         <>
-                            <Text size="sm" visibleFrom="xs" truncate title={session.account.email} data-cy="account-email">
+                            <Text size="sm" visibleFrom="md" truncate title={session.account.email} data-cy="account-email">
                                 {session.account.email}
                             </Text>
-                            <Button variant="subtle" px="xs" onClick={signOut} data-cy="sign-out">
+                            <Button variant="subtle" color="gray" px="xs" visibleFrom="sm" component={Link}
+                                    to="/account/settings" state={{boardPath}}>
+                                Account Settings
+                            </Button>
+                            <Button variant="subtle" color="gray" px={4} hiddenFrom="sm" component={Link}
+                                    aria-label="Account Settings" to="/account/settings" state={{boardPath}}>
+                                Account
+                            </Button>
+                            <Button variant="subtle" px={{base: 4, sm: "xs"}} onClick={signOut} data-cy="sign-out">
                                 Sign out
                             </Button>
                         </>

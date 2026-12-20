@@ -6,6 +6,7 @@ type AuthContextValue = {
     request: typeof request;
     session: AuthSession | null;
     setSession: (session: AuthSession) => void;
+    updateSessionEmail: (email: string) => void;
     signOut: () => void;
 };
 

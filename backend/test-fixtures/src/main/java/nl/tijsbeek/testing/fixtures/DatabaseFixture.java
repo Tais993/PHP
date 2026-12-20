@@ -7,6 +7,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import java.util.UUID;
+
 public abstract class DatabaseFixture {
 
     private static final String OWNER_EMAIL = "board-owner@example.com";
@@ -56,7 +58,7 @@ public abstract class DatabaseFixture {
 
     private static long insertAccount(JdbcTemplate jdbcTemplate, String email) {
         return jdbcTemplate.queryForObject(
-                "INSERT INTO account (email, password_hash) VALUES (?, ?) RETURNING id",
-                Long.class, email, PASSWORD_HASH);
+                "INSERT INTO account (name, email, password_hash) VALUES (?, ?, ?) RETURNING id",
+                Long.class, UUID.randomUUID().toString().replace("-", ""), email, PASSWORD_HASH);
     }
 }

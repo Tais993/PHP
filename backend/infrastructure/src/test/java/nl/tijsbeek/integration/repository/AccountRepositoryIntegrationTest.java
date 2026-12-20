@@ -2,6 +2,7 @@ package nl.tijsbeek.integration.repository;
 
 import nl.tijsbeek.entities.Account;
 import nl.tijsbeek.exceptions.DuplicateAccountEmailException;
+import nl.tijsbeek.exceptions.DuplicateAccountNameException;
 import nl.tijsbeek.integration.fixtures.IntegrationTestBase;
 import nl.tijsbeek.interfaces.repositories.AccountRepository;
 import nl.tijsbeek.interfaces.services.PasswordHasher;
@@ -34,8 +35,21 @@ class AccountRepositoryIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void findsAndUpdatesHandlesAndRejectsConflicts() {
+        Account original = accountRepository.save(Account.withoutPassword(null, "ada", "ada@example.com"));
+        Account other = accountRepository.save(Account.withoutPassword(null, "other", "other@example.com"));
+
+        assertThat(accountRepository.findByName("ADA").orElseThrow().getId()).isEqualTo(original.getId());
+        assertThatThrownBy(() -> accountRepository.updateName(other.getId(), "ada"))
+                .isInstanceOf(DuplicateAccountNameException.class);
+        assertThat(accountRepository.findById(other.getId()).orElseThrow().getName()).isEqualTo("other");
+        assertThat(accountRepository.updateName(other.getId(), "new-name").orElseThrow().getName())
+                .isEqualTo("new-name");
+    }
+
+    @Test
     void savesNormalizedEmailAndEncodedPasswordAndFindsAccountByEmail() {
-        Account saved = accountRepository.save(new Account(null, " Ada@Example.COM ", ENCODED_PASSWORD));
+        Account saved = accountRepository.save(new Account(null, "ada", " Ada@Example.COM ", ENCODED_PASSWORD));
 
         assertThat(saved.getId()).isPositive();
         assertThat(jdbcTemplate.queryForMap(
@@ -53,7 +67,7 @@ class AccountRepositoryIntegrationTest extends IntegrationTestBase {
     @Test
     void findsAccountOnlyWhenCredentialsMatch() {
         String password = "test password";
-        Account saved = accountRepository.save(new Account(null, "ada@example.com", passwordHasher.encode(password)));
+        Account saved = accountRepository.save(new Account(null, "ada", "ada@example.com", passwordHasher.encode(password)));
 
         assertThat(accountRepository.findByCredentials(" ADA@example.com ", password))
                 .hasValueSatisfying(account -> assertThat(account.getId()).isEqualTo(saved.getId()));
@@ -63,7 +77,7 @@ class AccountRepositoryIntegrationTest extends IntegrationTestBase {
 
     @Test
     void readsPasswordlessAccountAndRejectsPasswordLogin() {
-        Account saved = accountRepository.save(Account.withoutPassword(null, " Ada@Example.COM "));
+        Account saved = accountRepository.save(Account.withoutPassword(null, "ada", " Ada@Example.COM "));
 
         assertThat(accountRepository.findByEmail(" ADA@example.com ")).hasValueSatisfying(account -> {
             assertThat(account.getId()).isEqualTo(saved.getId());
@@ -75,12 +89,12 @@ class AccountRepositoryIntegrationTest extends IntegrationTestBase {
 
     @Test
     void rejectsDuplicateNormalizedEmailAndPreservesOriginalAccount() {
-        Account original = accountRepository.save(new Account(null, "ada@example.com", ENCODED_PASSWORD));
+        Account original = accountRepository.save(new Account(null, "ada", "ada@example.com", ENCODED_PASSWORD));
 
         assertThatThrownBy(() -> accountRepository.save(
-                new Account(null, " ADA@EXAMPLE.COM ", "another-encoded-password")))
+                new Account(null, "other", " ADA@EXAMPLE.COM ", "another-encoded-password")))
                 .isInstanceOf(DuplicateAccountEmailException.class);
-        assertThatThrownBy(() -> accountRepository.save(Account.withoutPassword(null, " ADA@example.com ")))
+        assertThatThrownBy(() -> accountRepository.save(Account.withoutPassword(null, "ada", " ADA@example.com ")))
                 .isInstanceOf(DuplicateAccountEmailException.class);
         assertThat(accountRepository.findByEmail("ada@example.com")).hasValueSatisfying(account -> {
             assertThat(account.getId()).isEqualTo(original.getId());
@@ -90,9 +104,9 @@ class AccountRepositoryIntegrationTest extends IntegrationTestBase {
 
     @Test
     void passwordlessAccountReservesItsNormalizedEmail() {
-        accountRepository.save(Account.withoutPassword(null, " Ada@Example.COM "));
+        accountRepository.save(Account.withoutPassword(null, "ada", " Ada@Example.COM "));
 
-        assertThatThrownBy(() -> accountRepository.save(new Account(null, "ada@example.com", ENCODED_PASSWORD)))
+        assertThatThrownBy(() -> accountRepository.save(new Account(null, "other", "ada@example.com", ENCODED_PASSWORD)))
                 .isInstanceOf(DuplicateAccountEmailException.class);
     }
 
@@ -100,7 +114,7 @@ class AccountRepositoryIntegrationTest extends IntegrationTestBase {
     @ValueSource(strings = {"Ada@Example.COM", "\tada@example.com", "ada@example.com ", ""})
     void databaseRejectsNonNormalizedEmail(String email) {
         assertThatThrownBy(() -> jdbcTemplate.update(
-                "INSERT INTO account (email, password_hash) VALUES (?, ?)", email, ENCODED_PASSWORD))
+                "INSERT INTO account (name, email, password_hash) VALUES ('ada', ?, ?)", email, ENCODED_PASSWORD))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("account_email_normalized");
     }

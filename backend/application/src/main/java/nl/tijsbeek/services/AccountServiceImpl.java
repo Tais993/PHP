@@ -16,8 +16,8 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
-    public Account createAccount(String email, String encodedPassword) {
-        return accountRepository.save(new Account(null, email, encodedPassword));
+    public Account createAccount(String name, String email, String encodedPassword) {
+        return accountRepository.save(new Account(null, name, email, encodedPassword));
     }
 
     @Override
@@ -28,6 +28,12 @@ public class AccountServiceImpl implements AccountService {
     @Override
     public Account updateEmail(long accountId, String email) {
         return accountRepository.updateEmail(accountId, Account.normalizeEmail(email))
+                .orElseThrow(AccountNotFoundException::new);
+    }
+
+    @Override
+    public Account updateName(long accountId, String name) {
+        return accountRepository.updateName(accountId, Account.validateName(name))
                 .orElseThrow(AccountNotFoundException::new);
     }
 

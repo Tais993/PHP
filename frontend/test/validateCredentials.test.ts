@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {validateCredentials} from '../src/components/auth/validateCredentials.ts';
+import {validateAccountName, validateCredentials} from '../src/components/auth/validateCredentials.ts';
 
 test('requires email and password', () => {
     assert.deepEqual(validateCredentials({email: ' ', password: ' '}, false), {
@@ -27,4 +27,13 @@ test('limits email and password length', () => {
 test('validates trimmed email length without trimming the password', () => {
     const email = ` ${'a'.repeat(242)}@example.com `;
     assert.deepEqual(validateCredentials({email, password: '  secret  '}, true), {});
+});
+
+test('validates account handles without trimming or changing case', () => {
+    for (const name of ['ada', 'a-0', 'a'.repeat(32)]) {
+        assert.equal(validateAccountName(name), undefined);
+    }
+    for (const name of ['', 'ab', 'Ada', ' ada ', 'ad_a', 'áda', 'ada\n', 'a'.repeat(33)]) {
+        assert.ok(validateAccountName(name), JSON.stringify(name));
+    }
 });

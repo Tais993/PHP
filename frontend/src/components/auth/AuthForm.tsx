@@ -7,7 +7,7 @@ import type {AuthCredentials} from '../../api/auth.ts';
 import {ApiResponseError} from '../../api/request.ts';
 import {useAuth} from '../../providers/AuthContext.ts';
 import {rememberGitHubSignIn, safeReturnPath} from './gitHubSignIn.ts';
-import {validateCredentials} from './validateCredentials.ts';
+import {validateAccountName, validateCredentials} from './validateCredentials.ts';
 
 export default function AuthForm({registering}: {registering: boolean}) {
     const title = registering ? 'Create account' : 'Sign in';
@@ -16,6 +16,7 @@ export default function AuthForm({registering}: {registering: boolean}) {
     const {state} = useLocation();
     const returnTo = safeReturnPath(state?.returnTo);
     const [errors, setErrors] = useState<ReturnType<typeof validateCredentials>>({});
+    const [nameError, setNameError] = useState<string>();
     const [requestError, setRequestError] = useState<string | null>(
         typeof state?.gitHubError === 'string' ? state.gitHubError : null,
     );
@@ -57,10 +58,13 @@ export default function AuthForm({registering}: {registering: boolean}) {
             email: String(form.get('email') ?? '').trim(),
             password: String(form.get('password') ?? ''),
         };
+        const name = String(form.get('name') ?? '');
+        const handleError = registering ? validateAccountName(name) : undefined;
+        setNameError(handleError);
         const validation = validateCredentials(credentials, registering);
         setErrors(validation);
         setRequestError(null);
-        if (validation.email || validation.password) {
+        if (handleError || validation.email || validation.password) {
             return;
         }
 
@@ -68,15 +72,20 @@ export default function AuthForm({registering}: {registering: boolean}) {
         pending.current = controller;
         setSubmitting(true);
         try {
-            const authenticate = registering ? register : login;
-            const session = await authenticate(credentials, controller.signal);
+            const session = registering
+                ? await register({...credentials, name}, controller.signal)
+                : await login(credentials, controller.signal);
             if (!controller.signal.aborted) {
                 setSession(session);
                 void navigate(returnTo, {replace: true});
             }
         } catch (error) {
             if (!controller.signal.aborted) {
-                setRequestError(error instanceof ApiResponseError ? error.message : 'Could not reach the server. Try again.');
+                if (registering && error instanceof ApiResponseError && error.field === 'name') {
+                    setNameError(error.message);
+                } else {
+                    setRequestError(error instanceof ApiResponseError ? error.message : 'Could not reach the server. Try again.');
+                }
             }
         } finally {
             pending.current = null;
@@ -103,6 +112,21 @@ export default function AuthForm({registering}: {registering: boolean}) {
                             errorProps={{'data-cy': 'auth-email-error'}}
                             data-cy="auth-email"
                         />
+                        {registering && (
+                            <TextInput
+                                label="Account handle"
+                                name="name"
+                                autoComplete="username"
+                                autoCapitalize="none"
+                                spellCheck={false}
+                                description="3–32 lowercase letters, digits, or hyphens"
+                                withAsterisk
+                                error={nameError}
+                                onChange={() => setNameError(undefined)}
+                                errorProps={{'data-cy': 'auth-name-error'}}
+                                data-cy="auth-name"
+                            />
+                        )}
                         <PasswordInput
                             label="Password"
                             name="password"

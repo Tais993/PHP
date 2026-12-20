@@ -1,4 +1,4 @@
-import {observeRegistration} from '../support/account-fixtures.js';
+import {observeRegistration, submitCredentials} from '../support/account-fixtures.js';
 import {deleteBoardAndOwner} from '../support/board-fixtures.js';
 
 describe('Board smoke test', () => {
@@ -32,9 +32,7 @@ describe('Board smoke test', () => {
     cy.intercept({ method: 'POST', pathname: /\/views$/ }).as('createView');
     cy.intercept({ method: 'POST', pathname: /\/tasks$/ }).as('createTask');
     cy.visit('/register');
-    cy.get('[data-cy="auth-email"]').should('be.enabled').type(`smoke-${globalThis.crypto.randomUUID()}@example.com`);
-    cy.get('[data-cy="auth-password"]').should('be.enabled').type('a Cypress test password', {log: false});
-    cy.get('[data-cy="auth-submit"]').should('be.enabled').click();
+    submitCredentials(`smoke-${globalThis.crypto.randomUUID()}@example.com`, 'a Cypress test password');
     cy.wait('@register').its('response.statusCode').should('eq', 201);
     cy.get('@boards.all').should(interceptions => {
       expect(interceptions.some(({ response }) => response?.statusCode === 200)).to.equal(true);

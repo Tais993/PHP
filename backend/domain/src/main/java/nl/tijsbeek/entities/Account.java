@@ -4,16 +4,21 @@ import nl.tijsbeek.exceptions.DomainValidationException;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 public class Account {
     public static final int MAX_EMAIL_LENGTH = 254;
 
+    private static final Pattern NAME_PATTERN = Pattern.compile("[a-z0-9-]{3,32}");
+
+    private final String name;
     private final Long id;
     private final String email;
     private final String passwordHash;
 
-    public Account(Long id, String email, String passwordHash) {
+    public Account(Long id, String name, String email, String passwordHash) {
         this.id = id;
+        this.name = validateName(name);
         this.email = normalizeEmail(email);
         if (passwordHash == null || passwordHash.isBlank()) {
             throw new DomainValidationException("password", "An encoded password is required");
@@ -21,14 +26,30 @@ public class Account {
         this.passwordHash = passwordHash;
     }
 
-    private Account(Long id, String email) {
+    private Account(Long id, String name, String email) {
         this.id = id;
+        this.name = validateName(name);
         this.email = normalizeEmail(email);
         this.passwordHash = null;
     }
 
-    public static Account withoutPassword(Long id, String email) {
-        return new Account(id, email);
+    public static Account withoutPassword(Long id, String name, String email) {
+        return new Account(id, name, email);
+    }
+
+    public static boolean isValidName(@Nullable String name) {
+        return name != null && NAME_PATTERN.matcher(name).matches();
+    }
+
+    public static String validateName(@Nullable String name) {
+        if (!isValidName(name)) {
+            throw new DomainValidationException("name", "Handle must be 3–32 lowercase letters, digits, or hyphens");
+        }
+        return name;
+    }
+
+    public String getName() {
+        return name;
     }
 
     public static String normalizeEmail(String email) {

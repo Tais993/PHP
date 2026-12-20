@@ -19,3 +19,10 @@ export function validateCredentials({email, password}: AuthCredentials, register
 
     return errors;
 }
+
+export function validateAccountName(name: string): string | undefined {
+    if (!name) return 'Handle is required';
+    if (name.length < 3 || name.length > 32 || /[^a-z0-9-]/.test(name)) {
+        return 'Handle must be 3–32 lowercase letters, digits, or hyphens';
+    }
+}

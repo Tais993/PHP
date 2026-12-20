@@ -13,9 +13,26 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class AccountTest {
     private static final String ENCODED_PASSWORD = "encoded-password-fixture";
 
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"ab", "Ada", " ada ", "ad_a", "áda", "ada\n"})
+    void requiresStrictHandles(String name) {
+        assertEquals("name", assertThrows(DomainValidationException.class,
+                () -> new Account(null, name, "ada@example.com", ENCODED_PASSWORD)).getField());
+    }
+
+    @Test
+    void acceptsHandlesAtTheLengthLimits() {
+        for (String name : new String[]{"a-0", "a".repeat(32)}) {
+            assertEquals(name, Account.withoutPassword(null, name, "ada@example.com").getName());
+        }
+        assertEquals("name", assertThrows(DomainValidationException.class,
+                () -> Account.withoutPassword(null, "a".repeat(33), "ada@example.com")).getField());
+    }
+
     @Test
     void normalizesEmailAndPreservesAccountIdAndEncodedPassword() {
-        Account account = new Account(7L, "\t Ada@Example.COM  ", ENCODED_PASSWORD);
+        Account account = new Account(7L, "ada", "\t Ada@Example.COM  ", ENCODED_PASSWORD);
 
         assertEquals(7L, account.getId());
         assertEquals("ada@example.com", account.getEmail());
@@ -24,7 +41,7 @@ class AccountTest {
 
     @Test
     void createsPasswordlessAccountWithNormalizedEmail() {
-        Account account = Account.withoutPassword(7L, " Ada@Example.COM ");
+        Account account = Account.withoutPassword(7L, "ada", " Ada@Example.COM ");
 
         assertEquals(7L, account.getId());
         assertEquals("ada@example.com", account.getEmail());
@@ -36,16 +53,16 @@ class AccountTest {
     @ValueSource(strings = " \t")
     void rejectsMissingEmail(String email) {
         assertEquals("email", assertThrows(DomainValidationException.class,
-                () -> new Account(null, email, ENCODED_PASSWORD)).getField());
+                () -> new Account(null, "ada", email, ENCODED_PASSWORD)).getField());
     }
 
     @Test
     void checksEmailLengthAfterNormalization() {
         String email = "a".repeat(Account.MAX_EMAIL_LENGTH - "@example.com".length()) + "@example.com";
 
-        assertEquals(email, new Account(null, " " + email + " ", ENCODED_PASSWORD).getEmail());
+        assertEquals(email, new Account(null, "ada", " " + email + " ", ENCODED_PASSWORD).getEmail());
         assertEquals("email", assertThrows(DomainValidationException.class,
-                () -> new Account(null, "a" + email, ENCODED_PASSWORD)).getField());
+                () -> new Account(null, "ada", "a" + email, ENCODED_PASSWORD)).getField());
     }
 
     @ParameterizedTest
@@ -53,6 +70,6 @@ class AccountTest {
     @ValueSource(strings = " \t")
     void rejectsMissingEncodedPassword(String encodedPassword) {
         assertEquals("password", assertThrows(DomainValidationException.class,
-                () -> new Account(null, "ada@example.com", encodedPassword)).getField());
+                () -> new Account(null, "ada", "ada@example.com", encodedPassword)).getField());
     }
 }

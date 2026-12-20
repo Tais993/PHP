@@ -70,6 +70,7 @@ class GitHubAuthIntegrationTest extends IntegrationTestBase {
             [{"email":" Ada@Example.COM ","primary":true,"verified":true}]
             """;
 
+    private static final AtomicReference<String> LOGIN = new AtomicReference<>();
     private static final AtomicReference<String> EMAILS = new AtomicReference<>();
     private static final AtomicReference<String> SECOND_EMAIL_PAGE = new AtomicReference<>();
     private static final AtomicReference<String> TOKEN_REQUEST = new AtomicReference<>();
@@ -99,8 +100,8 @@ class GitHubAuthIntegrationTest extends IntegrationTestBase {
                     """);
         });
         provider.createContext("/user", exchange -> providerResource(exchange, """
-                {"id":1234567890,"login":"octocat","email":null}
-                """));
+                {"id":1234567890,"login":"%s","email":null}
+                """.formatted(LOGIN.get())));
         provider.createContext("/user/emails", exchange -> {
             EMAIL_REQUESTS.incrementAndGet();
             String page = UriComponentsBuilder.fromUri(exchange.getRequestURI()).build().getQueryParams()
@@ -130,6 +131,7 @@ class GitHubAuthIntegrationTest extends IntegrationTestBase {
 
     @BeforeEach
     void resetProvider() {
+        LOGIN.set("octocat");
         EMAILS.set(VERIFIED_EMAIL);
         SECOND_EMAIL_PAGE.set("[]");
         EMAIL_REQUESTS.set(0);
@@ -145,6 +147,8 @@ class GitHubAuthIntegrationTest extends IntegrationTestBase {
         assertThat(session.path("account").path("email").asString()).isEqualTo("ada@example.com");
         assertThat(jdbc.queryForMap("SELECT provider, subject, account_id FROM account_identity"))
                 .containsEntry("provider", "GITHUB").containsEntry("subject", SUBJECT).containsEntry("account_id", accountId);
+        assertThat(jdbc.queryForObject("SELECT name FROM account WHERE id = ?", String.class, accountId))
+                .isEqualTo("octocat");
         assertThat(jdbc.queryForObject("SELECT password_hash FROM account WHERE id = ?", String.class, accountId)).isNull();
         mockMvc.perform(get("/api/boards").contextPath("/api")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + session.path("accessToken").asString()))
@@ -156,6 +160,21 @@ class GitHubAuthIntegrationTest extends IntegrationTestBase {
         assertThat(returning.path("account")).isEqualTo(session.path("account"));
         assertThat(EMAIL_REQUESTS).hasValue(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM account_identity", Long.class)).isEqualTo(1L);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"octocat", "OctoCat", "xy"})
+    void generatesAnIdBasedHandleWhenGitHubLoginIsTakenOrInvalid(String login) throws Exception {
+        LOGIN.set(login);
+        jdbc.update("UPDATE account SET name = 'octocat' WHERE id = ?", ownerAccountId());
+        long blocker = createAccount("blocker@example.com");
+        jdbc.update("UPDATE account SET name = ? WHERE id = ?", "user-" + (blocker + 1), blocker);
+
+        JsonNode session = exchangeSession(ticketFrom(complete(start())));
+        long accountId = session.path("account").path("id").asLong();
+        assertThat(accountId).isGreaterThan(blocker + 1);
+        assertThat(jdbc.queryForObject("SELECT name FROM account WHERE id = ?", String.class, accountId))
+                .isEqualTo("user-" + accountId);
     }
 
     @ParameterizedTest

@@ -2,6 +2,7 @@ package nl.tijsbeek.controller;
 
 import jakarta.validation.Valid;
 import nl.tijsbeek.dto.request.AuthRequest;
+import nl.tijsbeek.dto.request.RegistrationRequest;
 import nl.tijsbeek.dto.response.AuthResponse;
 import nl.tijsbeek.interfaces.services.AccountService;
 import nl.tijsbeek.interfaces.services.AuthenticationService;
@@ -30,8 +31,8 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody AuthRequest request) {
-        AuthenticationResult result = authenticationService.register(request.email(), request.password());
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegistrationRequest request) {
+        AuthenticationResult result = authenticationService.register(request.email(), request.password(), request.name());
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
                 .body(AuthResponse.fromDomain(result));
     }

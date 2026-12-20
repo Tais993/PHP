@@ -60,6 +60,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return createProblem(HttpStatus.FORBIDDEN, exception.getMessage());
     }
 
+    @ExceptionHandler(DuplicateAccountNameException.class)
+    public ProblemDetail handleDuplicateName(DuplicateAccountNameException exception) {
+        ProblemDetail problem = createProblem(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setProperty("field", "name");
+        return problem;
+    }
+
     @ExceptionHandler(DuplicateAccountEmailException.class)
     public ProblemDetail handleDuplicateEmail(DuplicateAccountEmailException exception) {
         ProblemDetail problem = createProblem(HttpStatus.CONFLICT, exception.getMessage());

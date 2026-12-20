@@ -30,7 +30,7 @@ class ExternalIdentityRepositoryIntegrationTest extends IntegrationTestBase {
 
     @Test
     void findsIdentityByProviderAndSubject() {
-        Account account = accountRepository.save(Account.withoutPassword(null, "ada@example.com"));
+        Account account = accountRepository.save(Account.withoutPassword(null, "ada", "ada@example.com"));
         ExternalIdentity identity = new ExternalIdentity(account.getId(), GITHUB, "12345");
 
         identityRepository.add(identity);
@@ -42,7 +42,7 @@ class ExternalIdentityRepositoryIntegrationTest extends IntegrationTestBase {
     @Test
     void rejectsDuplicateProviderSubjectAndPreservesOriginalAccount() {
         ExternalIdentity original = new ExternalIdentity(ownerAccountId(), GITHUB, "12345");
-        Account other = accountRepository.save(Account.withoutPassword(null, "ada@example.com"));
+        Account other = accountRepository.save(Account.withoutPassword(null, "ada", "ada@example.com"));
         identityRepository.add(original);
 
         assertThatThrownBy(() -> identityRepository.add(new ExternalIdentity(other.getId(), GITHUB, "12345")))
@@ -52,7 +52,7 @@ class ExternalIdentityRepositoryIntegrationTest extends IntegrationTestBase {
 
     @Test
     void removesIdentityWhenAccountIsDeleted() {
-        Account account = accountRepository.save(Account.withoutPassword(null, "ada@example.com"));
+        Account account = accountRepository.save(Account.withoutPassword(null, "ada", "ada@example.com"));
         identityRepository.add(new ExternalIdentity(account.getId(), GITHUB, "12345"));
 
         accountRepository.deleteById(account.getId());

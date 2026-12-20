@@ -9,6 +9,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -21,12 +23,23 @@ class AccountServiceImplTest {
     private AccountRepository accountRepository;
 
     @Test
+    void updatesAValidHandleAndRejectsAnInvalidHandleBeforePersistence() {
+        var renamed = new Account(7L, "new-name", "ada@example.com", ENCODED_PASSWORD);
+        when(accountRepository.updateName(7L, "new-name")).thenReturn(Optional.of(renamed));
+        var service = new AccountServiceImpl(accountRepository);
+
+        assertEquals(renamed, service.updateName(7L, "new-name"));
+        assertThrows(DomainValidationException.class, () -> service.updateName(7L, "New-Name"));
+        verify(accountRepository, never()).updateName(7L, "New-Name");
+    }
+
+    @Test
     void createsNormalizedAccountAndReturnsThePersistedIdentity() {
-        Account persisted = new Account(7L, "ada@example.com", ENCODED_PASSWORD);
+        Account persisted = new Account(7L, "ada", "ada@example.com", ENCODED_PASSWORD);
         when(accountRepository.save(any(Account.class))).thenReturn(persisted);
 
         Account result = new AccountServiceImpl(accountRepository)
-                .createAccount(" Ada@Example.COM ", ENCODED_PASSWORD);
+                .createAccount("ada", " Ada@Example.COM ", ENCODED_PASSWORD);
 
         ArgumentCaptor<Account> account = ArgumentCaptor.forClass(Account.class);
         verify(accountRepository).save(account.capture());
@@ -40,7 +53,7 @@ class AccountServiceImplTest {
     void rejectsInvalidAccountBeforePersistence() {
         AccountServiceImpl service = new AccountServiceImpl(accountRepository);
 
-        assertThrows(DomainValidationException.class, () -> service.createAccount(" ", ENCODED_PASSWORD));
+        assertThrows(DomainValidationException.class, () -> service.createAccount("ada", " ", ENCODED_PASSWORD));
         verifyNoInteractions(accountRepository);
     }
 }

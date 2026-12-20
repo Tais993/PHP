@@ -8,13 +8,13 @@ public class AccountMapper {
 
     public static Account toDomain(AccountJPA entity) {
         if (entity.getPasswordHash() == null) {
-            return Account.withoutPassword(entity.getId(), entity.getEmail());
+            return Account.withoutPassword(entity.getId(), entity.getName(), entity.getEmail());
         } else {
-            return new Account(entity.getId(), entity.getEmail(), entity.getPasswordHash());
+            return new Account(entity.getId(), entity.getName(), entity.getEmail(), entity.getPasswordHash());
         }
     }
 
     public static AccountJPA toJpa(Account account) {
-        return new AccountJPA(account.getId(), account.getEmail(), account.getPasswordHash());
+        return new AccountJPA(account.getId(), account.getName(), account.getEmail(), account.getPasswordHash());
     }
 }

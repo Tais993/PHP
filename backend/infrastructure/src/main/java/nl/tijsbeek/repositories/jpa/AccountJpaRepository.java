@@ -10,6 +10,9 @@ import java.util.Optional;
 
 public interface AccountJpaRepository extends JpaRepository<AccountJPA, Long> {
 
+    @Query("select a from AccountJPA a where lower(a.name) = lower(:name)")
+    Optional<AccountJPA> findByNameIgnoreCase(@Param("name") String name);
+
     Optional<AccountJPA> findByEmail(String email);
 
     @Modifying

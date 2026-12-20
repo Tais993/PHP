@@ -32,7 +32,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
     @Override
     @Transactional
-    public AuthenticationResult register(String email, String password) {
+    public AuthenticationResult register(String email, String password, String name) {
         requireValidPassword(password);
 
         if (password.length() < MIN_REGISTRATION_PASSWORD_LENGTH) {
@@ -41,7 +41,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         }
 
         tokenIssuer.requireAvailable();
-        Account account = accountService.createAccount(email, passwordHasher.encode(password));
+        Account account = accountService.createAccount(Account.validateName(name), email, passwordHasher.encode(password));
         return new AuthenticationResult(account, tokenIssuer.issue(account.getId()));
     }
 

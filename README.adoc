@@ -424,7 +424,7 @@ Open `.docs/build/site/index.html` in your browser.
 == Technologies
 
 * *Backend*: Java 27, Spring Boot 3 (Web MVC, Data JPA), Hibernate, Flyway, SpringDoc OpenAPI (Swagger UI)
-* *Frontend*: React 19, TypeScript, Vite, Tailwind CSS, Lucide Icons
+* *Frontend*: React 19, TypeScript, Vite, Mantine
 * *Database*: PostgreSQL 17
 * *Testing*: JUnit 5, Mockito, Testcontainers, JaCoCo, SonarCloud, Codecov
 * *Hosting & DevOps*: Docker, Docker Compose, Azure Container Apps, Heroku, Cloudflare Workers, GitHub Actions, GitHub Pages

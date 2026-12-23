@@ -9,6 +9,7 @@ import nl.tijsbeek.interfaces.services.PasswordHasher;
 import nl.tijsbeek.mapper.AccountMapper;
 import nl.tijsbeek.repositories.jpa.AccountJpaRepository;
 import org.hibernate.exception.ConstraintViolationException;
+import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -85,11 +86,7 @@ public class AccountRepositoryImpl implements AccountRepository {
     @Override
     @Transactional
     public Optional<Account> updateName(long id, String name) {
-        return jpaRepository.findById(id).map(entity -> {
-            entity.setName(name);
-            flushAccount();
-            return AccountMapper.toDomain(entity);
-        });
+        return updateProfile(id, null, name);
     }
 
     @Override
@@ -126,8 +123,19 @@ public class AccountRepositoryImpl implements AccountRepository {
     @Override
     @Transactional
     public Optional<Account> updateEmail(long id, String email) {
+        return updateProfile(id, email, null);
+    }
+
+    @Override
+    @Transactional
+    public Optional<Account> updateProfile(long id, @Nullable String email, @Nullable String name) {
         return jpaRepository.findById(id).map(entity -> {
-            entity.setEmail(email);
+            if (email != null) {
+                entity.setEmail(email);
+            }
+            if (name != null) {
+                entity.setName(name);
+            }
             flushAccount();
             return AccountMapper.toDomain(entity);
         });

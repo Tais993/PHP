@@ -2,6 +2,7 @@ package nl.tijsbeek.services;
 
 import nl.tijsbeek.entities.Account;
 import nl.tijsbeek.exceptions.DomainValidationException;
+import nl.tijsbeek.inputs.FieldUpdate;
 import nl.tijsbeek.interfaces.repositories.AccountRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,6 +32,27 @@ class AccountServiceImplTest {
         assertEquals(renamed, service.updateName(7L, "new-name"));
         assertThrows(DomainValidationException.class, () -> service.updateName(7L, "New-Name"));
         verify(accountRepository, never()).updateName(7L, "New-Name");
+    }
+
+    @Test
+    void updatesBothProfileFieldsInOneRepositoryCall() {
+        var updated = new Account(7L, "new-name", "new@example.com", ENCODED_PASSWORD);
+        when(accountRepository.updateProfile(7L, "new@example.com", "new-name")).thenReturn(Optional.of(updated));
+
+        var service = new AccountServiceImpl(accountRepository);
+        assertSame(updated, service.updateProfile(7L,
+                new FieldUpdate<>(true, " NEW@Example.COM "), new FieldUpdate<>(true, "new-name")));
+        verify(accountRepository).updateProfile(7L, "new@example.com", "new-name");
+        verifyNoMoreInteractions(accountRepository);
+    }
+
+    @Test
+    void rejectsAnInvalidProfileBeforeWritingEitherField() {
+        var service = new AccountServiceImpl(accountRepository);
+
+        assertThrows(DomainValidationException.class, () -> service.updateProfile(7L,
+                new FieldUpdate<>(true, "new@example.com"), new FieldUpdate<>(true, "Invalid")));
+        verifyNoInteractions(accountRepository);
     }
 
     @Test

@@ -1,4 +1,4 @@
-import {deleteAccount, registerAccount, setGitHubIdentity, submitCredentials} from '../support/account-fixtures.js';
+import {deleteAccount, newAccountName, registerAccount, setGitHubIdentity, submitCredentials} from '../support/account-fixtures.js';
 import {createBoardFixture} from '../support/board-fixtures.js';
 
 describe('Account settings', () => {
@@ -11,8 +11,8 @@ describe('Account settings', () => {
         return cy.wrap(accountTokens.splice(0), {log: false}).each(deleteAccount);
     });
 
-    function createAccount(email) {
-        return registerAccount(email, password).then(session => {
+    function createAccount(email, name) {
+        return registerAccount(email, password, name).then(session => {
             accountTokens.push(session.accessToken);
         });
     }
@@ -74,6 +74,51 @@ describe('Account settings', () => {
             cy.visit('/account/settings');
             cy.get('input[name="email"]').should('have.value', newEmail);
         });
+    });
+
+    it('recovers from a handle conflict and preserves the email draft and GitHub connection', () => {
+        const email = `owner-${globalThis.crypto.randomUUID()}@example.com`;
+        const taken = newAccountName();
+        const originalName = newAccountName();
+        const name = newAccountName();
+        createAccount(email, originalName);
+        createAccount(`taken-${globalThis.crypto.randomUUID()}@example.com`, taken);
+        setGitHubIdentity(email);
+        visitSettings(email);
+        linkGitHub();
+        cy.contains('Connected as @octocat').should('be.visible');
+        cy.intercept('PATCH', '**/api/account').as('saveHandle');
+
+        cy.get('input[name="name"]').should('have.value', originalName).clear().type('Owner');
+        cy.contains('button', 'Save handle').click();
+        cy.get('input[name="name"]').should('have.attr', 'aria-invalid', 'true');
+        cy.contains('Handle must be 3–32 lowercase letters').should('be.visible');
+        cy.get('@saveHandle.all').should('have.length', 0);
+
+        cy.get('input[name="name"]').clear().type(taken);
+        cy.contains('button', 'Save handle').click();
+        cy.wait('@saveHandle').should(({request, response}) => {
+            expect(request.body).to.deep.equal({name: taken});
+            expect(response.statusCode).to.equal(409);
+            expect(response.body.field).to.equal('name');
+        });
+        cy.contains('An account with this handle already exists').should('be.visible');
+        cy.get('input[name="name"]').should('have.value', taken);
+
+        cy.get('input[name="email"]').clear().type('unsaved@example.com');
+        cy.get('input[name="name"]').clear().type(name);
+        cy.contains('button', 'Save handle').click();
+        cy.wait('@saveHandle').should(({request, response}) => {
+            expect(request.body).to.deep.equal({name});
+            expect(response.statusCode).to.equal(200);
+        });
+        cy.contains('[role="status"]', 'Handle saved.').should('be.visible');
+        cy.get('input[name="email"]').should('have.value', 'unsaved@example.com');
+
+        cy.reload();
+        cy.get('input[name="name"]').should('have.value', name);
+        cy.get('input[name="email"]').should('have.value', email);
+        cy.contains('Connected as @octocat').should('be.visible');
     });
 
     it('keeps account settings accessible at a narrow viewport', () => {

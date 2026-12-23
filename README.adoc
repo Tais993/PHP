@@ -181,7 +181,7 @@ The frontend callback receives `#error=<code>` when the flow fails.
 * `github_email_conflict` when the email is already in use. Sign in with the method used to create the account.
 * `github_failed` when the provider request fails or the OAuth request is invalid or expired. Start GitHub sign-in again.
 
-The account settings API accepts a bearer token. `GET /api/account` returns `email`, `githubConnected`, and nullable `githubLogin`. `PATCH /api/account` accepts an `email` string and returns the updated profile. Email validation and uniqueness errors identify the `email` field. `DELETE /api/account/github` removes the caller's GitHub connection.
+The account settings API accepts a bearer token. `GET /api/account` returns `email`, `name`, `githubConnected`, and nullable `githubLogin`. `PATCH /api/account` accepts optional `email` and `name` strings and returns the resulting profile. Omitted fields keep their stored values, and `{}` returns the current profile with `200 OK`. An explicit `null` for either field returns `400`. Validation and uniqueness errors identify the affected field. `DELETE /api/account/github` removes the caller's GitHub connection.
 
 Start linking with `POST /api/account/github/link`. Send the browser request with credentials enabled and navigate to the returned `authorizationUrl` on the API origin. The link intent is single-use, expires after ten minutes, and requires the browser session that started it. Serve the frontend and API on the same site so the browser accepts the OAuth session cookie when starting the link. The callback redirects to `/account/settings` on the configured frontend origin with `#github=linked` or an `#error=...` fragment.
 

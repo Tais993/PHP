@@ -4,7 +4,7 @@ import nl.tijsbeek.entities.BoardStatus;
 import nl.tijsbeek.exceptions.BoardStatusNotFoundException;
 import nl.tijsbeek.interfaces.repositories.BoardStatusRepository;
 import nl.tijsbeek.interfaces.services.BoardStatusService;
-import nl.tijsbeek.interfaces.services.FieldUpdate;
+import nl.tijsbeek.inputs.FieldUpdate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

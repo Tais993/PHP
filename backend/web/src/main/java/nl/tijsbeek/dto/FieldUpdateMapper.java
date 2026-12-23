@@ -1,6 +1,6 @@
 package nl.tijsbeek.dto;
 
-import nl.tijsbeek.interfaces.services.FieldUpdate;
+import nl.tijsbeek.inputs.FieldUpdate;
 import org.openapitools.jackson.nullable.JsonNullable;
 
 public class FieldUpdateMapper {

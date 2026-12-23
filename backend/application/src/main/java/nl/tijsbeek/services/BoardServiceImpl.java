@@ -9,7 +9,7 @@ import nl.tijsbeek.interfaces.repositories.BoardRepository;
 import nl.tijsbeek.interfaces.repositories.BoardStatusRepository;
 import nl.tijsbeek.interfaces.repositories.BoardViewRepository;
 import nl.tijsbeek.interfaces.services.BoardService;
-import nl.tijsbeek.interfaces.services.FieldUpdate;
+import nl.tijsbeek.inputs.FieldUpdate;
 import nl.tijsbeek.results.AccessibleBoard;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

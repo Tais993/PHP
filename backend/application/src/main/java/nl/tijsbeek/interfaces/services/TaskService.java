@@ -1,5 +1,6 @@
 package nl.tijsbeek.interfaces.services;
 
+import nl.tijsbeek.inputs.FieldUpdate;
 import nl.tijsbeek.entities.Task;
 import nl.tijsbeek.results.TaskViewResult;
 import org.springframework.transaction.annotation.Transactional;

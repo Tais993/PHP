@@ -9,7 +9,7 @@ import nl.tijsbeek.exceptions.TaskNotFoundException;
 import nl.tijsbeek.interfaces.repositories.BoardStatusRepository;
 import nl.tijsbeek.interfaces.repositories.TaskRepository;
 import nl.tijsbeek.interfaces.services.BoardViewService;
-import nl.tijsbeek.interfaces.services.FieldUpdate;
+import nl.tijsbeek.inputs.FieldUpdate;
 import nl.tijsbeek.interfaces.services.TaskGroupingService;
 import nl.tijsbeek.interfaces.services.TaskService;
 import nl.tijsbeek.results.TaskViewResult;

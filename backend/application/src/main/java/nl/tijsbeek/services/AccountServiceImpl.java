@@ -2,9 +2,11 @@ package nl.tijsbeek.services;
 
 import nl.tijsbeek.entities.Account;
 import nl.tijsbeek.exceptions.AccountNotFoundException;
+import nl.tijsbeek.inputs.FieldUpdate;
 import nl.tijsbeek.interfaces.repositories.AccountRepository;
 import nl.tijsbeek.interfaces.services.AccountService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AccountServiceImpl implements AccountService {
@@ -34,6 +36,19 @@ public class AccountServiceImpl implements AccountService {
     @Override
     public Account updateName(long accountId, String name) {
         return accountRepository.updateName(accountId, Account.validateName(name))
+                .orElseThrow(AccountNotFoundException::new);
+    }
+
+    @Override
+    @Transactional
+    public Account updateProfile(long accountId, FieldUpdate<String> email, FieldUpdate<String> name) {
+        if (!email.supplied() && !name.supplied()) {
+            return getAccount(accountId);
+        }
+
+        String normalizedEmail = email.supplied() ? Account.normalizeEmail(email.value()) : null;
+        String validatedName = name.supplied() ? Account.validateName(name.value()) : null;
+        return accountRepository.updateProfile(accountId, normalizedEmail, validatedName)
                 .orElseThrow(AccountNotFoundException::new);
     }
 

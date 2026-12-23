@@ -1,6 +1,7 @@
 package nl.tijsbeek.interfaces.repositories;
 
 import nl.tijsbeek.entities.Account;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 
@@ -23,6 +24,8 @@ public interface AccountRepository {
     Account save(Account account);
 
     Optional<Account> updateEmail(long id, String email);
+
+    Optional<Account> updateProfile(long id, @Nullable String email, @Nullable String name);
 
     void deleteById(long id);
 }

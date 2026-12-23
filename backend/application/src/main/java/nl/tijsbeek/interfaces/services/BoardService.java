@@ -1,5 +1,6 @@
 package nl.tijsbeek.interfaces.services;
 
+import nl.tijsbeek.inputs.FieldUpdate;
 import nl.tijsbeek.results.AccessibleBoard;
 import org.springframework.transaction.annotation.Transactional;
 

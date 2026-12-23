@@ -1,7 +1,8 @@
 import {type SubmitEvent, useEffect, useState} from 'react';
 import {Alert, Button, Container, Group, Loader, Paper, Stack, Text, TextInput, Title} from '@mantine/core';
 import {Link, useLocation, useNavigate} from 'react-router';
-import {type AccountProfile, getAccount, startGitHubLink, unlinkGitHub, updateAccountEmail} from './api/account.ts';
+import {type AccountProfile, getAccount, startGitHubLink, unlinkGitHub, updateAccount} from './api/account.ts';
+import {validateAccountName} from './components/auth/validateCredentials.ts';
 import {useAuth} from './providers/AuthContext.ts';
 
 const linkErrors: Readonly<Record<string, string>> = {
@@ -29,9 +30,12 @@ export default function AccountSettingsPage() {
     const [loadError, setLoadError] = useState('');
     const [loadAttempt, setLoadAttempt] = useState(0);
     const [draft, setDraft] = useState('');
+    const [nameDraft, setNameDraft] = useState('');
+    const [nameError, setNameError] = useState('');
+    const [nameSaved, setNameSaved] = useState(false);
     const [emailError, setEmailError] = useState('');
     const [emailSaved, setEmailSaved] = useState(false);
-    const [pending, setPending] = useState<'email' | 'link' | 'unlink' | null>(null);
+    const [pending, setPending] = useState<'email' | 'name' | 'link' | 'unlink' | null>(null);
     const [githubFeedback, setGitHubFeedback] = useState<{message: string; error?: boolean} | null>(() => linkFeedback(hash));
     const boardPath = typeof state?.boardPath === 'string' && /^\/boards\/\d+$/.test(state.boardPath)
         ? state.boardPath : '/boards';
@@ -42,6 +46,7 @@ export default function AccountSettingsPage() {
             if (controller.signal.aborted) return;
             setProfile(result);
             setDraft(result.email);
+            setNameDraft(result.name);
         }).catch(error => {
             if (!controller.signal.aborted) {
                 setLoadError(error instanceof Error ? error.message : 'Could not load account settings.');
@@ -72,13 +77,35 @@ export default function AccountSettingsPage() {
         setEmailError('');
         setPending('email');
         try {
-            const updated = await updateAccountEmail(request, email);
+            const updated = await updateAccount(request, {email});
             setProfile(updated);
             setDraft(updated.email);
             updateSessionEmail(updated.email);
             setEmailSaved(true);
         } catch (error) {
             setEmailError(error instanceof Error ? error.message : 'Could not save your email.');
+        } finally {
+            setPending(null);
+        }
+    }
+
+    async function saveName(event: SubmitEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (pending || !profile || nameDraft === profile.name) return;
+
+        const validationError = validateAccountName(nameDraft);
+        setNameSaved(false);
+        setNameError(validationError ?? '');
+        if (validationError) return;
+
+        setPending('name');
+        try {
+            const updated = await updateAccount(request, {name: nameDraft});
+            setProfile(updated);
+            setNameDraft(updated.name);
+            setNameSaved(true);
+        } catch (error) {
+            setNameError(error instanceof Error ? error.message : 'Could not save your handle.');
         } finally {
             setPending(null);
         }
@@ -152,6 +179,37 @@ export default function AccountSettingsPage() {
                                             Save changes
                                         </Button>
                                         {emailSaved && <Text role="status" size="sm">Email saved.</Text>}
+                                    </Group>
+                                </Stack>
+                            </form>
+                        </Paper>
+                        <Paper withBorder p={{base: 'md', sm: 'lg'}}>
+                            <form aria-label="Account handle settings" onSubmit={saveName} noValidate>
+                                <Stack>
+                                    <Title order={2} size="h3">Account handle</Title>
+                                    <TextInput
+                                        label="Handle"
+                                        name="name"
+                                        autoComplete="username"
+                                        autoCapitalize="none"
+                                        spellCheck={false}
+                                        description="3–32 lowercase letters, digits, or hyphens"
+                                        required
+                                        value={nameDraft}
+                                        error={nameError || undefined}
+                                        disabled={pending !== null}
+                                        onChange={event => {
+                                            setNameDraft(event.currentTarget.value);
+                                            setNameError('');
+                                            setNameSaved(false);
+                                        }}
+                                    />
+                                    <Group justify="space-between">
+                                        <Button type="submit" loading={pending === 'name'}
+                                                disabled={pending !== null || nameDraft === profile.name}>
+                                            Save handle
+                                        </Button>
+                                        {nameSaved && <Text role="status" size="sm">Handle saved.</Text>}
                                     </Group>
                                 </Stack>
                             </form>

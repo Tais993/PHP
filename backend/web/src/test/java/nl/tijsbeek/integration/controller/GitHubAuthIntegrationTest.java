@@ -267,6 +267,9 @@ class GitHubAuthIntegrationTest extends IntegrationTestBase {
         mockMvc.perform(get("/api/boards").contextPath("/api").session(session)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer github-access-token"))
                 .andExpect(status().isUnauthorized());
+        mockMvc.perform(patch("/api/account").contextPath("/api").session(session)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"email\":null}"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -319,10 +322,71 @@ class GitHubAuthIntegrationTest extends IntegrationTestBase {
         assertThat(EMAIL_REQUESTS).hasValue(0);
     }
 
-    private ResultActions updateEmail(String bearer, String email) throws Exception {
+    @Test
+    void updateProfile_EmptyPatch_ReturnsCurrentProfile() throws Exception {
+        JsonNode session = exchangeSession(ticketFrom(complete(start())));
+        String bearer = "Bearer " + session.path("accessToken").asString();
+
+        patchProfile(bearer, "{}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("ada@example.com"))
+                .andExpect(jsonPath("$.name").value("octocat"))
+                .andExpect(jsonPath("$.githubConnected").value(true))
+                .andExpect(jsonPath("$.githubLogin").value("octocat"));
+
+        mockMvc.perform(get("/api/account").contextPath("/api").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("ada@example.com"))
+                .andExpect(jsonPath("$.name").value("octocat"));
+    }
+
+    @Test
+    void updatesOnlyTheCallersHandleAndKeepsGitHubConnected() throws Exception {
+        JsonNode session = exchangeSession(ticketFrom(complete(start())));
+        String bearer = "Bearer " + session.path("accessToken").asString();
+        jdbc.update("UPDATE account SET name = 'taken' WHERE id = ?", ownerAccountId());
+
+        mockMvc.perform(get("/api/account").contextPath("/api").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("octocat"));
+
+        for (String invalid : new String[]{"Abc", " ab ", "", "ab", "a".repeat(33)}) {
+            patchProfile(bearer, objectMapper.createObjectNode().put("name", invalid).toString())
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("name"));
+        }
+        patchProfile(bearer, "{\"email\":null,\"name\":\"new-handle\"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("email"));
+        patchProfile(bearer, "{\"email\":true}")
+                .andExpect(status().isBadRequest());
+        patchProfile(bearer, "{\"name\":null}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("name"));
+        patchProfile(bearer, "{\"name\":123}")
+                .andExpect(status().isBadRequest());
+        patchProfile(bearer, "{\"email\":\"new@example.com\",\"name\":\"taken\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.field").value("name"));
+        mockMvc.perform(get("/api/account").contextPath("/api").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(jsonPath("$.email").value("ada@example.com"))
+                .andExpect(jsonPath("$.name").value("octocat"));
+
+        patchProfile(bearer, objectMapper.createObjectNode().put("name", "new-handle")
+                .put("accountId", ownerAccountId()).toString())
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("new-handle"))
+                .andExpect(jsonPath("$.email").value("ada@example.com"))
+                .andExpect(jsonPath("$.githubLogin").value("octocat"));
+        performAsOwner(mockMvc, get("/api/account").contextPath("/api"))
+                .andExpect(jsonPath("$.name").value("taken"));
+        patchProfile(bearer, "{\"email\":\"new@example.com\",\"name\":\"second-handle\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("second-handle"))
+                .andExpect(jsonPath("$.email").value("new@example.com"));
+    }
+
+    private ResultActions patchProfile(String bearer, String body) throws Exception {
         return mockMvc.perform(patch("/api/account").contextPath("/api")
-                .header(HttpHeaders.AUTHORIZATION, bearer).contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.createObjectNode().put("email", email).put("accountId", ownerAccountId()).toString()));
+                .header(HttpHeaders.AUTHORIZATION, bearer).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private ResultActions updateEmail(String bearer, String email) throws Exception {
+        return patchProfile(bearer,
+                objectMapper.createObjectNode().put("email", email).put("accountId", ownerAccountId()).toString());
     }
 
     private Authorization startLink(long accountId) throws Exception {

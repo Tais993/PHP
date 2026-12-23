@@ -41,6 +41,7 @@ describe('Account handle registration', () => {
         });
         cy.location('pathname').should('eq', '/');
         cy.visit('/account/settings');
+        cy.get('input[name="name"]').should('have.value', available);
         cy.get('input[name="email"]').should('have.value', email);
     });
 

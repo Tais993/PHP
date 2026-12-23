@@ -5,6 +5,7 @@ import nl.tijsbeek.exceptions.AccountNotFoundException;
 import nl.tijsbeek.exceptions.DomainValidationException;
 import nl.tijsbeek.exceptions.DuplicateAccountEmailException;
 import nl.tijsbeek.exceptions.DuplicateAccountNameException;
+import nl.tijsbeek.inputs.FieldUpdate;
 
 public interface AccountService {
 
@@ -41,6 +42,17 @@ public interface AccountService {
      * @throws DuplicateAccountNameException if the handle is already in use by another account
      */
     Account updateName(long accountId, String name);
+
+    /**
+     * Updates the supplied email and handle together and returns the resulting account.
+     * Omitted fields keep their stored values. If both fields are omitted, returns the current account without writing.
+     *
+     * @throws DomainValidationException if a supplied value is invalid or null
+     * @throws AccountNotFoundException if the account does not exist
+     * @throws DuplicateAccountEmailException if the normalized email is already in use by another account
+     * @throws DuplicateAccountNameException if the handle is already in use by another account
+     */
+    Account updateProfile(long accountId, FieldUpdate<String> email, FieldUpdate<String> name);
 
     void deleteAccount(long accountId);
 }

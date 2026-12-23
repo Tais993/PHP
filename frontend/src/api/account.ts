@@ -3,6 +3,7 @@ import type {request} from './request.ts';
 
 export type AccountProfile = {
     email: string;
+    name: string;
     githubConnected: boolean;
     githubLogin: string | null;
 };
@@ -12,12 +13,15 @@ export async function getAccount(send: typeof request, signal: AbortSignal): Pro
     return response.json();
 }
 
-export async function updateAccountEmail(send: typeof request, email: string): Promise<AccountProfile> {
+export async function updateAccount(
+    send: typeof request,
+    changes: Partial<Pick<AccountProfile, 'email' | 'name'>>,
+): Promise<AccountProfile> {
     const response = await send('account', {
         method: 'PATCH',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({email}),
-    }, {fallbackMessage: 'Could not save your email.', parseProblemDetail: true});
+        body: JSON.stringify(changes),
+    }, {fallbackMessage: changes.name === undefined ? 'Could not save your email.' : 'Could not save your handle.', parseProblemDetail: true});
     return response.json();
 }
 

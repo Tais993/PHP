@@ -2,6 +2,7 @@ package nl.tijsbeek.interfaces.services;
 
 import nl.tijsbeek.entities.Account;
 import nl.tijsbeek.exceptions.AccountNotFoundException;
+import nl.tijsbeek.exceptions.AccountOwnsBoardsException;
 import nl.tijsbeek.exceptions.DomainValidationException;
 import nl.tijsbeek.exceptions.DuplicateAccountEmailException;
 import nl.tijsbeek.exceptions.DuplicateAccountNameException;
@@ -54,5 +55,10 @@ public interface AccountService {
      */
     Account updateProfile(long accountId, FieldUpdate<String> email, FieldUpdate<String> name);
 
+    /**
+     * Deletes the account with the given ID. If the account is already absent, there is nothing to delete.
+     *
+     * @throws AccountOwnsBoardsException if the account still owns any boards
+     */
     void deleteAccount(long accountId);
 }

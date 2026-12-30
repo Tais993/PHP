@@ -2,7 +2,7 @@ import {type SubmitEvent, useEffect, useState} from 'react';
 import {Alert, Button, Container, Group, Loader, Paper, Stack, Text, TextInput, Title} from '@mantine/core';
 import {Link, useLocation, useNavigate} from 'react-router';
 import {type AccountProfile, getAccount, startGitHubLink, unlinkGitHub, updateAccount} from './api/account.ts';
-import {validateAccountName} from './components/auth/validateCredentials.ts';
+import {accountNameRequirements, validateAccountName} from './components/auth/validateCredentials.ts';
 import {useAuth} from './providers/AuthContext.ts';
 
 const linkErrors: Readonly<Record<string, string>> = {
@@ -193,7 +193,7 @@ export default function AccountSettingsPage() {
                                         autoComplete="username"
                                         autoCapitalize="none"
                                         spellCheck={false}
-                                        description="3–32 lowercase letters, digits, or hyphens"
+                                        description={accountNameRequirements}
                                         required
                                         value={nameDraft}
                                         error={nameError || undefined}

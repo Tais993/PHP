@@ -15,7 +15,7 @@ class AccountTest {
 
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = {"ab", "Ada", " ada ", "ad_a", "áda", "ada\n"})
+    @ValueSource(strings = {"ab", " ada ", "ad_a", "áda", "ada\n"})
     void requiresStrictHandles(String name) {
         assertEquals("name", assertThrows(DomainValidationException.class,
                 () -> new Account(null, name, "ada@example.com", ENCODED_PASSWORD)).getField());
@@ -23,7 +23,7 @@ class AccountTest {
 
     @Test
     void acceptsHandlesAtTheLengthLimits() {
-        for (String name : new String[]{"a-0", "a".repeat(32)}) {
+        for (String name : new String[]{"A-0", "aB".repeat(16)}) {
             assertEquals(name, Account.withoutPassword(null, name, "ada@example.com").getName());
         }
         assertEquals("name", assertThrows(DomainValidationException.class,

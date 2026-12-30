@@ -25,13 +25,13 @@ class AccountServiceImplTest {
 
     @Test
     void updatesAValidHandleAndRejectsAnInvalidHandleBeforePersistence() {
-        var renamed = new Account(7L, "new-name", "ada@example.com", ENCODED_PASSWORD);
-        when(accountRepository.updateName(7L, "new-name")).thenReturn(Optional.of(renamed));
+        Account renamed = new Account(7L, "New-Name", "ada@example.com", ENCODED_PASSWORD);
+        when(accountRepository.updateName(7L, "New-Name")).thenReturn(Optional.of(renamed));
         var service = new AccountServiceImpl(accountRepository);
 
-        assertEquals(renamed, service.updateName(7L, "new-name"));
-        assertThrows(DomainValidationException.class, () -> service.updateName(7L, "New-Name"));
-        verify(accountRepository, never()).updateName(7L, "New-Name");
+        assertEquals(renamed, service.updateName(7L, "New-Name"));
+        assertThrows(DomainValidationException.class, () -> service.updateName(7L, "New_Name"));
+        verify(accountRepository, never()).updateName(7L, "New_Name");
     }
 
     @Test
@@ -51,7 +51,7 @@ class AccountServiceImplTest {
         var service = new AccountServiceImpl(accountRepository);
 
         assertThrows(DomainValidationException.class, () -> service.updateProfile(7L,
-                new FieldUpdate<>(true, "new@example.com"), new FieldUpdate<>(true, "Invalid")));
+                new FieldUpdate<>(true, "new@example.com"), new FieldUpdate<>(true, "Invalid_Name")));
         verifyNoInteractions(accountRepository);
     }
 

@@ -79,8 +79,9 @@ describe('Account settings', () => {
     it('recovers from a handle conflict and preserves the email draft and GitHub connection', () => {
         const email = `owner-${globalThis.crypto.randomUUID()}@example.com`;
         const taken = newAccountName();
-        const originalName = newAccountName();
-        const name = newAccountName();
+        const suffix = newAccountName().slice(0, 26);
+        const originalName = `owner-${suffix}`;
+        const name = `Owner-${suffix}`;
         createAccount(email, originalName);
         createAccount(`taken-${globalThis.crypto.randomUUID()}@example.com`, taken);
         setGitHubIdentity(email);
@@ -89,10 +90,10 @@ describe('Account settings', () => {
         cy.contains('Connected as @octocat').should('be.visible');
         cy.intercept('PATCH', '**/api/account').as('saveHandle');
 
-        cy.get('input[name="name"]').should('have.value', originalName).clear().type('Owner');
+        cy.get('input[name="name"]').should('have.value', originalName).clear().type('Own_er');
         cy.contains('button', 'Save handle').click();
         cy.get('input[name="name"]').should('have.attr', 'aria-invalid', 'true');
-        cy.contains('Handle must be 3–32 lowercase letters').should('be.visible');
+        cy.contains('Handle must be 3–32 ASCII letters').should('be.visible');
         cy.get('@saveHandle.all').should('have.length', 0);
 
         cy.get('input[name="name"]').clear().type(taken);

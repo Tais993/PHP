@@ -7,7 +7,7 @@ import type {AuthCredentials} from '../../api/auth.ts';
 import {ApiResponseError} from '../../api/request.ts';
 import {useAuth} from '../../providers/AuthContext.ts';
 import {rememberGitHubSignIn, safeReturnPath} from './gitHubSignIn.ts';
-import {validateAccountName, validateCredentials} from './validateCredentials.ts';
+import {accountNameRequirements, validateAccountName, validateCredentials} from './validateCredentials.ts';
 
 export default function AuthForm({registering}: {registering: boolean}) {
     const title = registering ? 'Create account' : 'Sign in';
@@ -119,7 +119,7 @@ export default function AuthForm({registering}: {registering: boolean}) {
                                 autoComplete="username"
                                 autoCapitalize="none"
                                 spellCheck={false}
-                                description="3–32 lowercase letters, digits, or hyphens"
+                                description={accountNameRequirements}
                                 withAsterisk
                                 error={nameError}
                                 onChange={() => setNameError(undefined)}

@@ -30,10 +30,10 @@ test('validates trimmed email length without trimming the password', () => {
 });
 
 test('validates account handles without trimming or changing case', () => {
-    for (const name of ['ada', 'a-0', 'a'.repeat(32)]) {
+    for (const name of ['ada', 'Ada', 'ADA', 'a-0', 'a'.repeat(32)]) {
         assert.equal(validateAccountName(name), undefined);
     }
-    for (const name of ['', 'ab', 'Ada', ' ada ', 'ad_a', 'áda', 'ada\n', 'a'.repeat(33)]) {
+    for (const name of ['', 'ab', ' ada ', 'ad_a', 'áda', 'ada\n', 'a'.repeat(33)]) {
         assert.ok(validateAccountName(name), JSON.stringify(name));
     }
 });

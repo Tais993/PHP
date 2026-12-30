@@ -162,7 +162,7 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
 
     @Test
     void requiresAStrictUniqueHandleDuringRegistration() throws Exception {
-        for (String name : new String[]{"", "ab", "Ada", " ada ", "ad_a", "áda", "a".repeat(33)}) {
+        for (String name : new String[]{"", "ab", " ada ", "ad_a", "áda", "a".repeat(33)}) {
             var body = objectMapper.createObjectNode().put("email", EMAIL).put("password", PASSWORD).put("name", name);
             expectProblem(authRequest("/register", body.toString()), HttpStatus.BAD_REQUEST)
                     .andExpect(jsonPath("$.field").value("name"));
@@ -171,9 +171,9 @@ class AuthControllerIntegrationTest extends IntegrationTestBase {
                 {"email":"ada@example.com","password":"test password"}
                 """), HttpStatus.BAD_REQUEST).andExpect(jsonPath("$.field").value("name"));
 
-        credentials("/register", EMAIL, PASSWORD).andExpect(status().isCreated());
+        registration(EMAIL, PASSWORD, "Ada").andExpect(status().isCreated());
         assertThat(jdbcTemplate.queryForObject("SELECT name FROM account WHERE email = ?", String.class, EMAIL))
-                .isEqualTo("ada");
+                .isEqualTo("Ada");
         expectProblem(credentials("/register", "other@example.com", PASSWORD), HttpStatus.CONFLICT)
                 .andExpect(jsonPath("$.field").value("name"));
         credentials("/login", EMAIL, PASSWORD).andExpect(status().isOk());

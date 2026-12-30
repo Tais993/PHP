@@ -1,5 +1,7 @@
 import type {AuthCredentials} from '../../api/auth.ts';
 
+export const accountNameRequirements = '3–32 ASCII letters, digits, or hyphens';
+
 export function validateCredentials({email, password}: AuthCredentials, registering: boolean) {
     const errors: Partial<Record<keyof AuthCredentials, string>> = {};
 
@@ -22,7 +24,7 @@ export function validateCredentials({email, password}: AuthCredentials, register
 
 export function validateAccountName(name: string): string | undefined {
     if (!name) return 'Handle is required';
-    if (name.length < 3 || name.length > 32 || /[^a-z0-9-]/.test(name)) {
-        return 'Handle must be 3–32 lowercase letters, digits, or hyphens';
+    if (name.length < 3 || name.length > 32 || /[^A-Za-z0-9-]/.test(name)) {
+        return `Handle must be ${accountNameRequirements}`;
     }
 }

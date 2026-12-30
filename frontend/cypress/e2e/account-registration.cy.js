@@ -8,8 +8,8 @@ describe('Account handle registration', () => {
 
     it('requires a valid handle and recovers from a handle conflict', () => {
         const email = `register-${globalThis.crypto.randomUUID()}@example.com`;
-        const taken = newAccountName();
-        const available = newAccountName();
+        const taken = `taken-${newAccountName().slice(0, 26)}`;
+        const available = `Available-${newAccountName().slice(0, 22)}`;
         registerAccount(`taken-${globalThis.crypto.randomUUID()}@example.com`, password, taken)
             .then(session => { accountTokens.push(session.accessToken); });
         observeRegistration(token => accountTokens.push(token)).as('register');
@@ -19,15 +19,15 @@ describe('Account handle registration', () => {
         cy.get('[data-cy="auth-password"]').type(password, {log: false});
         cy.get('[data-cy="auth-submit"]').click();
         cy.get('[data-cy="auth-name-error"]').should('have.text', 'Handle is required');
-        cy.get('[data-cy="auth-name"]').type('Ada');
+        cy.get('[data-cy="auth-name"]').type('Ad_a');
         cy.get('[data-cy="auth-submit"]').click();
-        cy.get('[data-cy="auth-name-error"]').should('contain.text', 'lowercase letters');
+        cy.get('[data-cy="auth-name-error"]').should('contain.text', '3–32 ASCII letters');
         cy.get('@register.all').should('have.length', 0);
 
-        cy.get('[data-cy="auth-name"]').clear().type(taken);
+        cy.get('[data-cy="auth-name"]').clear().type(taken.toUpperCase());
         cy.get('[data-cy="auth-submit"]').click();
         cy.wait('@register').should(({request, response}) => {
-            expect(request.body.name).to.equal(taken);
+            expect(request.body.name).to.equal(taken.toUpperCase());
             expect(response.statusCode).to.equal(409);
             expect(response.body.field).to.equal('name');
         });

@@ -140,6 +140,7 @@ class GitHubAuthIntegrationTest extends IntegrationTestBase {
 
     @Test
     void exchangesOneTimeTicketForBearerSessionAndSignsInAgainBySubject() throws Exception {
+        LOGIN.set("OctoCat");
         String ticket = ticketFrom(complete(start()));
         assertThat(TOKEN_REQUEST.get()).contains("code=test-code", "code_verifier=");
         JsonNode session = exchangeSession(ticket);
@@ -148,7 +149,7 @@ class GitHubAuthIntegrationTest extends IntegrationTestBase {
         assertThat(jdbc.queryForMap("SELECT provider, subject, account_id FROM account_identity"))
                 .containsEntry("provider", "GITHUB").containsEntry("subject", SUBJECT).containsEntry("account_id", accountId);
         assertThat(jdbc.queryForObject("SELECT name FROM account WHERE id = ?", String.class, accountId))
-                .isEqualTo("octocat");
+                .isEqualTo("OctoCat");
         assertThat(jdbc.queryForObject("SELECT password_hash FROM account WHERE id = ?", String.class, accountId)).isNull();
         mockMvc.perform(get("/api/boards").contextPath("/api")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + session.path("accessToken").asString()))
@@ -349,7 +350,7 @@ class GitHubAuthIntegrationTest extends IntegrationTestBase {
         mockMvc.perform(get("/api/account").contextPath("/api").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("octocat"));
 
-        for (String invalid : new String[]{"Abc", " ab ", "", "ab", "a".repeat(33)}) {
+        for (String invalid : new String[]{" ab ", "", "ab", "a".repeat(33)}) {
             patchProfile(bearer, objectMapper.createObjectNode().put("name", invalid).toString())
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("name"));
         }
@@ -361,15 +362,15 @@ class GitHubAuthIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("name"));
         patchProfile(bearer, "{\"name\":123}")
                 .andExpect(status().isBadRequest());
-        patchProfile(bearer, "{\"email\":\"new@example.com\",\"name\":\"taken\"}")
+        patchProfile(bearer, "{\"email\":\"new@example.com\",\"name\":\"Taken\"}")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.field").value("name"));
         mockMvc.perform(get("/api/account").contextPath("/api").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(jsonPath("$.email").value("ada@example.com"))
                 .andExpect(jsonPath("$.name").value("octocat"));
 
-        patchProfile(bearer, objectMapper.createObjectNode().put("name", "new-handle")
+        patchProfile(bearer, objectMapper.createObjectNode().put("name", "OctoCat")
                 .put("accountId", ownerAccountId()).toString())
-                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("new-handle"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("OctoCat"))
                 .andExpect(jsonPath("$.email").value("ada@example.com"))
                 .andExpect(jsonPath("$.githubLogin").value("octocat"));
         performAsOwner(mockMvc, get("/api/account").contextPath("/api"))

@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 public class Account {
     public static final int MAX_EMAIL_LENGTH = 254;
 
-    private static final Pattern NAME_PATTERN = Pattern.compile("[a-z0-9-]{3,32}");
+    private static final Pattern NAME_PATTERN = Pattern.compile("[A-Za-z0-9-]{3,32}");
 
     private final String name;
     private final Long id;
@@ -37,13 +37,19 @@ public class Account {
         return new Account(id, name, email);
     }
 
+    /** Returns whether the handle contains 3–32 ASCII letters, digits, or hyphens. */
     public static boolean isValidName(@Nullable String name) {
         return name != null && NAME_PATTERN.matcher(name).matches();
     }
 
+    /**
+     * Returns the handle as supplied, preserving letter case.
+     *
+     * @throws DomainValidationException if the handle is invalid
+     */
     public static String validateName(@Nullable String name) {
         if (!isValidName(name)) {
-            throw new DomainValidationException("name", "Handle must be 3–32 lowercase letters, digits, or hyphens");
+            throw new DomainValidationException("name", "Handle must be 3–32 ASCII letters, digits, or hyphens");
         }
         return name;
     }

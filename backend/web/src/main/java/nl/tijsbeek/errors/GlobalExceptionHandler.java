@@ -16,6 +16,7 @@ import java.net.URI;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+    private static final String FIELD_PROPERTY = "field";
 
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException exception,
@@ -27,7 +28,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         }
 
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, error.getDefaultMessage());
-        problem.setProperty("field", error.getField());
+        problem.setProperty(FIELD_PROPERTY, error.getField());
         return handleExceptionInternal(exception, problem, headers, status, request);
     }
 
@@ -51,7 +52,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(DomainValidationException.class)
     public ProblemDetail handleDomainValidation(DomainValidationException exception) {
         ProblemDetail problem = createProblem(HttpStatus.BAD_REQUEST, exception.getMessage());
-        problem.setProperty("field", exception.getField());
+        problem.setProperty(FIELD_PROPERTY, exception.getField());
         return problem;
     }
 
@@ -63,14 +64,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(DuplicateAccountNameException.class)
     public ProblemDetail handleDuplicateName(DuplicateAccountNameException exception) {
         ProblemDetail problem = createProblem(HttpStatus.CONFLICT, exception.getMessage());
-        problem.setProperty("field", "name");
+        problem.setProperty(FIELD_PROPERTY, "name");
         return problem;
     }
 
     @ExceptionHandler(DuplicateAccountEmailException.class)
     public ProblemDetail handleDuplicateEmail(DuplicateAccountEmailException exception) {
         ProblemDetail problem = createProblem(HttpStatus.CONFLICT, exception.getMessage());
-        problem.setProperty("field", "email");
+        problem.setProperty(FIELD_PROPERTY, "email");
         return problem;
     }
 

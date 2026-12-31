@@ -39,8 +39,9 @@ class AccountRepositoryIntegrationTest extends IntegrationTestBase {
         Account original = accountRepository.save(Account.withoutPassword(null, "ada", "ada@example.com"));
         Account other = accountRepository.save(Account.withoutPassword(null, "other", "other@example.com"));
 
+        long otherId = other.getId();
         assertThat(accountRepository.findByName("ADA").orElseThrow().getId()).isEqualTo(original.getId());
-        assertThatThrownBy(() -> accountRepository.updateName(other.getId(), "ada"))
+        assertThatThrownBy(() -> accountRepository.updateName(otherId, "ada"))
                 .isInstanceOf(DuplicateAccountNameException.class);
         assertThat(accountRepository.findById(other.getId()).orElseThrow().getName()).isEqualTo("other");
         assertThat(accountRepository.updateName(other.getId(), "new-name").orElseThrow().getName())
@@ -91,10 +92,12 @@ class AccountRepositoryIntegrationTest extends IntegrationTestBase {
     void rejectsDuplicateNormalizedEmailAndPreservesOriginalAccount() {
         Account original = accountRepository.save(new Account(null, "ada", "ada@example.com", ENCODED_PASSWORD));
 
-        assertThatThrownBy(() -> accountRepository.save(
-                new Account(null, "other", " ADA@EXAMPLE.COM ", "another-encoded-password")))
+        Account passwordAccount = new Account(null, "other", " ADA@EXAMPLE.COM ", "another-encoded-password");
+        Account passwordlessAccount = Account.withoutPassword(null, "ada", " ADA@example.com ");
+
+        assertThatThrownBy(() -> accountRepository.save(passwordAccount))
                 .isInstanceOf(DuplicateAccountEmailException.class);
-        assertThatThrownBy(() -> accountRepository.save(Account.withoutPassword(null, "ada", " ADA@example.com ")))
+        assertThatThrownBy(() -> accountRepository.save(passwordlessAccount))
                 .isInstanceOf(DuplicateAccountEmailException.class);
         assertThat(accountRepository.findByEmail("ada@example.com")).hasValueSatisfying(account -> {
             assertThat(account.getId()).isEqualTo(original.getId());
@@ -106,7 +109,9 @@ class AccountRepositoryIntegrationTest extends IntegrationTestBase {
     void passwordlessAccountReservesItsNormalizedEmail() {
         accountRepository.save(Account.withoutPassword(null, "ada", " Ada@Example.COM "));
 
-        assertThatThrownBy(() -> accountRepository.save(new Account(null, "other", "ada@example.com", ENCODED_PASSWORD)))
+        Account duplicate = new Account(null, "other", "ada@example.com", ENCODED_PASSWORD);
+
+        assertThatThrownBy(() -> accountRepository.save(duplicate))
                 .isInstanceOf(DuplicateAccountEmailException.class);
     }
 

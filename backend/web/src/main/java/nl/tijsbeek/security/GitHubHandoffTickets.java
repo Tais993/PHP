@@ -15,7 +15,7 @@ import java.util.Optional;
 @Component
 public class GitHubHandoffTickets {
 
-    private static final Duration LIFETIME = Duration.ofSeconds(60);
+    private static final Duration DEFAULT_LIFETIME = Duration.ofSeconds(60);
     private static final int CAPACITY = 4096;
 
     private final Map<String, Ticket> tickets = new HashMap<>();
@@ -29,7 +29,7 @@ public class GitHubHandoffTickets {
     }
 
     GitHubHandoffTickets(Clock clock) {
-        this(clock, LIFETIME);
+        this(clock, DEFAULT_LIFETIME);
     }
 
     GitHubHandoffTickets(Clock clock, Duration lifetime) {

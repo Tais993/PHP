@@ -48,10 +48,11 @@ class AccountServiceImplTest {
 
     @Test
     void rejectsAnInvalidProfileBeforeWritingEitherField() {
-        var service = new AccountServiceImpl(accountRepository);
+        AccountServiceImpl service = new AccountServiceImpl(accountRepository);
+        FieldUpdate<String> email = new FieldUpdate<>(true, "new@example.com");
+        FieldUpdate<String> invalidName = new FieldUpdate<>(true, "Invalid_Name");
 
-        assertThrows(DomainValidationException.class, () -> service.updateProfile(7L,
-                new FieldUpdate<>(true, "new@example.com"), new FieldUpdate<>(true, "Invalid_Name")));
+        assertThrows(DomainValidationException.class, () -> service.updateProfile(7L, email, invalidName));
         verifyNoInteractions(accountRepository);
     }
 

@@ -194,4 +194,4 @@ tools.jackson.core:jackson-core:3.1.9=compileClasspath,developmentOnly,productio
 tools.jackson.core:jackson-databind:3.1.9=compileClasspath,developmentOnly,productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 tools.jackson.dataformat:jackson-dataformat-yaml:3.1.9=compileClasspath,productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 tools.jackson:jackson-bom:3.1.9=compileClasspath,developmentOnly,productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
-empty=testAndDevelopmentOnly,testAnnotationProcessor
+empty=e2eAnnotationProcessor,e2eCompileClasspath,e2eRuntimeClasspath,testAndDevelopmentOnly,testAnnotationProcessor

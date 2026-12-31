@@ -34,6 +34,25 @@ Run `npm test` from this directory with Node.js 24. Run `npm run test:coverage`
 to also write an LCOV report to `coverage/lcov-unit.info`. Both commands run
 without installing frontend dependencies or starting the backend.
 
+## Cypress E2E tests
+
+In IntelliJ, create a Gradle run configuration for `:web:e2eBootRun` in the
+`backend` project and set `AUTH_SIGNING_KEY` in its environment. Start Vite
+and Cypress separately.
+
+Run Cypress against the E2E backend, not the regular `:web:bootRun` development
+backend. The E2E backend uses a local GitHub provider started by Cypress on port
+`9001`; the regular backend redirects to GitHub and cannot complete these OAuth
+scenarios without an interactive provider login. For the CI-style JAR setup,
+build it from `backend/` with
+`./gradlew :web:prepareE2eBackend`, then follow
+`.github/workflows/e2e-tests.yml` for the database, environment, and startup
+sequence. With that E2E stack running, execute this from `frontend/`:
+
+```sh
+npx --no-install cypress run --e2e --browser chrome
+```
+
 ## Build and hosting
 
 ```sh

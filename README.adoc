@@ -390,8 +390,12 @@ Reports are generated in:
 
 === Browser Tests
 
-Cypress runs the frontend against PostgreSQL and the backend staged by `./gradlew :web:prepareE2eBackend`.
-Start `backend/web/build/e2e/application.jar` with the database and signing settings used in `.github/workflows/e2e-tests.yml`, then run `npx --no-install cypress run --e2e` from `frontend/` with the Vite dev server running.
+In IntelliJ, create a Gradle run configuration named *E2E Backend* for the `backend` project, with `:web:e2eBootRun` as the task and `AUTH_SIGNING_KEY` set in its environment.
+Run it to start the backend on port 8080 with a dedicated PostgreSQL Compose project.
+Start Vite and Cypress separately.
+
+The CI workflow stages a backend JAR with `./gradlew :web:prepareE2eBackend` and starts it with the database and signing settings in `.github/workflows/e2e-tests.yml`.
+With Vite and the E2E backend running, use `npx --no-install cypress run --e2e` from `frontend/`.
 Cypress starts a loopback GitHub provider on port 9001 for OAuth scenarios. Use the same `E2E_GITHUB_PROVIDER_PORT` in both processes to change the port.
 When using custom backend or frontend ports, set `GITHUB_OAUTH_REDIRECT_URI` and `GITHUB_OAUTH_FRONTEND_CALLBACK_URI` to match.
 

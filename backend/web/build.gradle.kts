@@ -58,11 +58,20 @@ tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
     systemProperty("spring.profiles.active", "local")
 }
 
-val e2e by sourceSets.creating {
+val e2e = sourceSets.create("e2e") {
     compileClasspath += sourceSets.main.get().runtimeClasspath
 }
 
-val e2eBootJar by tasks.registering(org.springframework.boot.gradle.tasks.bundling.BootJar::class) {
+tasks.register<org.springframework.boot.gradle.tasks.run.BootRun>("e2eBootRun") {
+    group = "application"
+    description = "Runs the local backend for Cypress end-to-end tests."
+    mainClass.set("nl.tijsbeek.e2e.E2eApplication")
+    classpath(e2e.output, sourceSets.main.get().runtimeClasspath)
+    systemProperty("spring.profiles.active", "local")
+    environment("COMPOSE_PROJECT_NAME", "homepage-e2e")
+}
+
+val e2eBootJar = tasks.register<org.springframework.boot.gradle.tasks.bundling.BootJar>("e2eBootJar") {
     archiveClassifier.set("e2e")
     mainClass.set("nl.tijsbeek.e2e.E2eApplication")
     targetJavaVersion.set(provider { java.targetCompatibility })

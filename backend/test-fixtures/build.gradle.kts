@@ -3,7 +3,7 @@ plugins {
 }
 
 dependencies {
-    api(platform("org.springframework.boot:spring-boot-dependencies:4.2.0"))
+    api(platform("org.springframework.boot:spring-boot-dependencies:4.2.1"))
 
     api("org.junit.jupiter:junit-jupiter-api")
 

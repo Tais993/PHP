@@ -6,7 +6,7 @@ import {useAuth} from "../../providers/AuthContext.ts";
 export default function TopBar() {
     const {session, signOut} = useAuth();
     const {pathname} = useLocation();
-    const boardPath = pathname.match(/^\/boards\/\d+(?=\/|$)/)?.[0];
+    const boardPath = /^\/boards\/\d+(?=\/|$)/.exec(pathname)?.[0];
 
     return (
         <>

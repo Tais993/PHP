@@ -5,6 +5,9 @@ import {type AccountProfile, getAccount, startGitHubLink, unlinkGitHub, updateAc
 import {accountNameRequirements, validateAccountName} from './components/auth/validateCredentials.ts';
 import {useAuth} from './providers/AuthContext.ts';
 
+type PendingAction = 'email' | 'name' | 'link' | 'unlink';
+type GitHubFeedback = {message: string; error?: boolean};
+
 const linkErrors: Readonly<Record<string, string>> = {
     github_cancelled: 'GitHub linking was cancelled.',
     github_identity_conflict: 'This GitHub identity is already linked to an account.',
@@ -13,13 +16,19 @@ const linkErrors: Readonly<Record<string, string>> = {
     github_failed: 'Could not link GitHub. Try again.',
 };
 
-function linkFeedback(hash: string) {
+function linkFeedback(hash: string): GitHubFeedback | null {
     const result = new URLSearchParams(hash.slice(1));
     const error = result.get('error');
     if (error) {
         return {message: Object.hasOwn(linkErrors, error) ? linkErrors[error] : linkErrors.github_failed, error: true};
     }
     return result.get('github') === 'linked' ? {message: 'GitHub linked.'} : null;
+}
+
+function validateEmail(email: string, form: HTMLFormElement): string | undefined {
+    if (!email) return 'Email is required';
+    if (email.length > 254) return 'Email cannot exceed 254 characters';
+    if (!form.checkValidity()) return 'Email must be a valid email address';
 }
 
 export default function AccountSettingsPage() {
@@ -35,8 +44,8 @@ export default function AccountSettingsPage() {
     const [nameSaved, setNameSaved] = useState(false);
     const [emailError, setEmailError] = useState('');
     const [emailSaved, setEmailSaved] = useState(false);
-    const [pending, setPending] = useState<'email' | 'name' | 'link' | 'unlink' | null>(null);
-    const [githubFeedback, setGitHubFeedback] = useState<{message: string; error?: boolean} | null>(() => linkFeedback(hash));
+    const [pending, setPending] = useState<PendingAction | null>(null);
+    const [githubFeedback, setGithubFeedback] = useState<GitHubFeedback | null>(() => linkFeedback(hash));
     const boardPath = typeof state?.boardPath === 'string' && /^\/boards\/\d+$/.test(state.boardPath)
         ? state.boardPath : '/boards';
 
@@ -67,9 +76,9 @@ export default function AccountSettingsPage() {
 
         const email = draft.trim().toLowerCase();
         setEmailSaved(false);
-        if (!email || email.length > 254 || !event.currentTarget.checkValidity()) {
-            setEmailError(!email ? 'Email is required' : email.length > 254
-                ? 'Email cannot exceed 254 characters' : 'Email must be a valid email address');
+        const validationError = validateEmail(email, event.currentTarget);
+        if (validationError) {
+            setEmailError(validationError);
             return;
         }
         if (email === profile.email) return;
@@ -114,7 +123,7 @@ export default function AccountSettingsPage() {
     async function manageGitHub(action: 'link' | 'unlink') {
         if (pending || !profile) return;
 
-        setGitHubFeedback(null);
+        setGithubFeedback(null);
         setPending(action);
         try {
             if (action === 'link') {
@@ -123,9 +132,9 @@ export default function AccountSettingsPage() {
             }
             await unlinkGitHub(request);
             setProfile({...profile, githubConnected: false, githubLogin: null});
-            setGitHubFeedback({message: 'GitHub unlinked.'});
+            setGithubFeedback({message: 'GitHub unlinked.'});
         } catch (error) {
-            setGitHubFeedback({
+            setGithubFeedback({
                 message: error instanceof Error ? error.message : 'Could not update your GitHub connection.',
                 error: true,
             });
@@ -135,6 +144,97 @@ export default function AccountSettingsPage() {
         setPending(null);
     }
 
+    function renderContent() {
+        if (loadError) {
+            return (
+                <Alert color="red" role="alert">
+                    <Stack align="flex-start">
+                        <Text>{loadError}</Text>
+                        <Button variant="light" onClick={() => {
+                            setLoadError('');
+                            setLoadAttempt(attempt => attempt + 1);
+                        }}>Retry</Button>
+                    </Stack>
+                </Alert>
+            );
+        }
+        if (!profile) {
+            return <Loader aria-label="Loading account settings" />;
+        }
+
+        return (
+            <>
+                <Paper withBorder p={{base: 'md', sm: 'lg'}}>
+                    <form aria-label="Email settings" onSubmit={saveEmail} noValidate>
+                        <Stack>
+                            <Title order={2} size="h3">Email</Title>
+                            <TextInput
+                                label="Email address"
+                                type="email"
+                                name="email"
+                                autoComplete="email"
+                                required
+                                value={draft}
+                                error={emailError || undefined}
+                                disabled={pending !== null}
+                                onChange={event => {
+                                    setDraft(event.currentTarget.value);
+                                    setEmailError('');
+                                    setEmailSaved(false);
+                                }}
+                            />
+                            <Group justify="space-between">
+                                <Button type="submit" loading={pending === 'email'}
+                                        disabled={pending !== null || draft.trim().toLowerCase() === profile.email}>
+                                    Save changes
+                                </Button>
+                                {emailSaved && <Text role="status" size="sm">Email saved.</Text>}
+                            </Group>
+                        </Stack>
+                    </form>
+                </Paper>
+                <Paper withBorder p={{base: 'md', sm: 'lg'}}>
+                    <form aria-label="Account handle settings" onSubmit={saveName} noValidate>
+                        <Stack>
+                            <Title order={2} size="h3">Account handle</Title>
+                            <TextInput
+                                label="Handle"
+                                name="name"
+                                autoComplete="username"
+                                autoCapitalize="none"
+                                spellCheck={false}
+                                description={accountNameRequirements}
+                                required
+                                value={nameDraft}
+                                error={nameError || undefined}
+                                disabled={pending !== null}
+                                onChange={event => {
+                                    setNameDraft(event.currentTarget.value);
+                                    setNameError('');
+                                    setNameSaved(false);
+                                }}
+                            />
+                            <Group justify="space-between">
+                                <Button type="submit" loading={pending === 'name'}
+                                        disabled={pending !== null || nameDraft === profile.name}>
+                                    Save handle
+                                </Button>
+                                {nameSaved && <Text role="status" size="sm">Handle saved.</Text>}
+                            </Group>
+                        </Stack>
+                    </form>
+                </Paper>
+                <GitHubConnection
+                    githubConnected={profile.githubConnected}
+                    githubLogin={profile.githubLogin}
+                    feedback={githubFeedback}
+                    pending={pending}
+                    onAction={manageGitHub}
+                />
+            </>
+        );
+    }
+
     return (
         <Container size="sm" py={{base: 'md', sm: 'xl'}}>
             <Stack gap="lg">
@@ -142,104 +242,45 @@ export default function AccountSettingsPage() {
                     <Title order={1}>Account Settings</Title>
                     <Button component={Link} to={boardPath} variant="subtle">Back to board</Button>
                 </Group>
-                {loadError ? (
-                    <Alert color="red" role="alert">
-                        <Stack align="flex-start">
-                            <Text>{loadError}</Text>
-                            <Button variant="light" onClick={() => {
-                                setLoadError('');
-                                setLoadAttempt(attempt => attempt + 1);
-                            }}>Retry</Button>
-                        </Stack>
-                    </Alert>
-                ) : !profile ? <Loader aria-label="Loading account settings" /> : (
-                    <>
-                        <Paper withBorder p={{base: 'md', sm: 'lg'}}>
-                            <form aria-label="Email settings" onSubmit={saveEmail} noValidate>
-                                <Stack>
-                                    <Title order={2} size="h3">Email</Title>
-                                    <TextInput
-                                        label="Email address"
-                                        type="email"
-                                        name="email"
-                                        autoComplete="email"
-                                        required
-                                        value={draft}
-                                        error={emailError || undefined}
-                                        disabled={pending !== null}
-                                        onChange={event => {
-                                            setDraft(event.currentTarget.value);
-                                            setEmailError('');
-                                            setEmailSaved(false);
-                                        }}
-                                    />
-                                    <Group justify="space-between">
-                                        <Button type="submit" loading={pending === 'email'}
-                                                disabled={pending !== null || draft.trim().toLowerCase() === profile.email}>
-                                            Save changes
-                                        </Button>
-                                        {emailSaved && <Text role="status" size="sm">Email saved.</Text>}
-                                    </Group>
-                                </Stack>
-                            </form>
-                        </Paper>
-                        <Paper withBorder p={{base: 'md', sm: 'lg'}}>
-                            <form aria-label="Account handle settings" onSubmit={saveName} noValidate>
-                                <Stack>
-                                    <Title order={2} size="h3">Account handle</Title>
-                                    <TextInput
-                                        label="Handle"
-                                        name="name"
-                                        autoComplete="username"
-                                        autoCapitalize="none"
-                                        spellCheck={false}
-                                        description={accountNameRequirements}
-                                        required
-                                        value={nameDraft}
-                                        error={nameError || undefined}
-                                        disabled={pending !== null}
-                                        onChange={event => {
-                                            setNameDraft(event.currentTarget.value);
-                                            setNameError('');
-                                            setNameSaved(false);
-                                        }}
-                                    />
-                                    <Group justify="space-between">
-                                        <Button type="submit" loading={pending === 'name'}
-                                                disabled={pending !== null || nameDraft === profile.name}>
-                                            Save handle
-                                        </Button>
-                                        {nameSaved && <Text role="status" size="sm">Handle saved.</Text>}
-                                    </Group>
-                                </Stack>
-                            </form>
-                        </Paper>
-                        <Paper withBorder p={{base: 'md', sm: 'lg'}}>
-                            <Stack align="flex-start">
-                                <Title order={2} size="h3">GitHub connection</Title>
-                                <Text>{profile.githubConnected
-                                    ? profile.githubLogin ? `Connected as @${profile.githubLogin}` : 'Connected'
-                                    : 'Not connected'}</Text>
-                                {githubFeedback && <Alert color={githubFeedback.error ? 'red' : 'green'}
-                                                          role={githubFeedback.error ? 'alert' : 'status'}>
-                                    {githubFeedback.message}
-                                </Alert>}
-                                {profile.githubConnected ? (
-                                    <Button color="red" variant="light" loading={pending === 'unlink'}
-                                            disabled={pending !== null} onClick={() => void manageGitHub('unlink')}>
-                                        Unlink GitHub
-                                    </Button>
-                                ) : (
-                                    <Button loading={pending === 'link'} disabled={pending !== null}
-                                            onClick={() => void manageGitHub('link')}>
-                                        Link GitHub
-                                    </Button>
-                                )}
-                            </Stack>
-                        </Paper>
-                    </>
-                )}
+                {renderContent()}
             </Stack>
         </Container>
+    );
+}
+
+type GitHubConnectionProps = Readonly<{
+    githubConnected: boolean;
+    githubLogin: string | null;
+    feedback: GitHubFeedback | null;
+    pending: PendingAction | null;
+    onAction: (action: 'link' | 'unlink') => Promise<void>;
+}>;
+
+function GitHubConnection({githubConnected, githubLogin, feedback, pending, onAction}: GitHubConnectionProps) {
+    const connectedLabel = githubLogin ? `Connected as @${githubLogin}` : 'Connected';
+
+    return (
+        <Paper withBorder p={{base: 'md', sm: 'lg'}}>
+            <Stack align="flex-start">
+                <Title order={2} size="h3">GitHub connection</Title>
+                <Text>{githubConnected ? connectedLabel : 'Not connected'}</Text>
+                {feedback && (
+                    <Alert color={feedback.error ? 'red' : 'green'} role={feedback.error ? 'alert' : 'status'}>
+                        {feedback.message}
+                    </Alert>
+                )}
+                {githubConnected ? (
+                    <Button color="red" variant="light" loading={pending === 'unlink'}
+                            disabled={pending !== null} onClick={() => void onAction('unlink')}>
+                        Unlink GitHub
+                    </Button>
+                ) : (
+                    <Button loading={pending === 'link'} disabled={pending !== null}
+                            onClick={() => void onAction('link')}>
+                        Link GitHub
+                    </Button>
+                )}
+            </Stack>
+        </Paper>
     );
 }

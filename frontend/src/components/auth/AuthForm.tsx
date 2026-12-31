@@ -9,6 +9,11 @@ import {useAuth} from '../../providers/AuthContext.ts';
 import {rememberGitHubSignIn, safeReturnPath} from './gitHubSignIn.ts';
 import {accountNameRequirements, validateAccountName, validateCredentials} from './validateCredentials.ts';
 
+function readFormText(form: FormData, field: string): string {
+    const value = form.get(field);
+    return typeof value === 'string' ? value : '';
+}
+
 export default function AuthForm({registering}: {registering: boolean}) {
     const title = registering ? 'Create account' : 'Sign in';
     const {session: currentSession, setSession} = useAuth();
@@ -47,6 +52,14 @@ export default function AuthForm({registering}: {registering: boolean}) {
         }
     }
 
+    function showSubmitError(error: unknown) {
+        if (registering && error instanceof ApiResponseError && error.field === 'name') {
+            setNameError(error.message);
+            return;
+        }
+        setRequestError(error instanceof ApiResponseError ? error.message : 'Could not reach the server. Try again.');
+    }
+
     async function submit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
         if (pending.current || redirecting) {
@@ -55,10 +68,10 @@ export default function AuthForm({registering}: {registering: boolean}) {
 
         const form = new FormData(event.currentTarget);
         const credentials: AuthCredentials = {
-            email: String(form.get('email') ?? '').trim(),
-            password: String(form.get('password') ?? ''),
+            email: readFormText(form, 'email').trim(),
+            password: readFormText(form, 'password'),
         };
-        const name = String(form.get('name') ?? '');
+        const name = readFormText(form, 'name');
         const handleError = registering ? validateAccountName(name) : undefined;
         setNameError(handleError);
         const validation = validateCredentials(credentials, registering);
@@ -81,11 +94,7 @@ export default function AuthForm({registering}: {registering: boolean}) {
             }
         } catch (error) {
             if (!controller.signal.aborted) {
-                if (registering && error instanceof ApiResponseError && error.field === 'name') {
-                    setNameError(error.message);
-                } else {
-                    setRequestError(error instanceof ApiResponseError ? error.message : 'Could not reach the server. Try again.');
-                }
+                showSubmitError(error);
             }
         } finally {
             pending.current = null;

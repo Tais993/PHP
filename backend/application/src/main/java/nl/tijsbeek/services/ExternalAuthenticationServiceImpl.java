@@ -54,15 +54,19 @@ public class ExternalAuthenticationServiceImpl implements ExternalAuthentication
                 .map(Account::normalizeEmail)
                 .orElseThrow(VerifiedEmailRequiredException::new);
         try {
-            try {
-                return resolveNewIdentity(provider, subject, email, login, login);
-            } catch (DuplicateAccountNameException _) {
-                // A registration or GitHub sign-in can claim the preferred handle concurrently.
-                return resolveNewIdentity(provider, subject, email, login, null);
-            }
+            return resolveWithAvailableName(provider, subject, email, login);
         } catch (DuplicateAccountEmailException | ExternalIdentityConflictException exception) {
             // A concurrent sign-in may have committed the identity while this transaction was creating it.
             return identities.find(provider, subject).map(ExternalIdentity::accountId).orElseThrow(() -> exception);
+        }
+    }
+
+    private long resolveWithAvailableName(ExternalIdentityProvider provider, String subject, String email, String login) {
+        try {
+            return resolveNewIdentity(provider, subject, email, login, login);
+        } catch (DuplicateAccountNameException _) {
+            // A registration or GitHub sign-in can claim the preferred handle concurrently.
+            return resolveNewIdentity(provider, subject, email, login, null);
         }
     }
 

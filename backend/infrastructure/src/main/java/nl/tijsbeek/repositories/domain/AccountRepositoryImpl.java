@@ -86,7 +86,7 @@ public class AccountRepositoryImpl implements AccountRepository {
     @Override
     @Transactional
     public Optional<Account> updateName(long id, String name) {
-        return updateProfile(id, null, name);
+        return persistProfile(id, null, name);
     }
 
     @Override
@@ -123,12 +123,16 @@ public class AccountRepositoryImpl implements AccountRepository {
     @Override
     @Transactional
     public Optional<Account> updateEmail(long id, String email) {
-        return updateProfile(id, email, null);
+        return persistProfile(id, email, null);
     }
 
     @Override
     @Transactional
     public Optional<Account> updateProfile(long id, @Nullable String email, @Nullable String name) {
+        return persistProfile(id, email, name);
+    }
+
+    private Optional<Account> persistProfile(long id, @Nullable String email, @Nullable String name) {
         return jpaRepository.findById(id).map(entity -> {
             if (email != null) {
                 entity.setEmail(email);

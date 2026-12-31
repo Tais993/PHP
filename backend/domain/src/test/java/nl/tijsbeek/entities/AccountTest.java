@@ -26,8 +26,9 @@ class AccountTest {
         for (String name : new String[]{"A-0", "aB".repeat(16)}) {
             assertEquals(name, Account.withoutPassword(null, name, "ada@example.com").getName());
         }
+        String tooLong = "a".repeat(33);
         assertEquals("name", assertThrows(DomainValidationException.class,
-                () -> Account.withoutPassword(null, "a".repeat(33), "ada@example.com")).getField());
+                () -> Account.withoutPassword(null, tooLong, "ada@example.com")).getField());
     }
 
     @Test

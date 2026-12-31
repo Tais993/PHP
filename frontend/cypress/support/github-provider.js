@@ -1,12 +1,24 @@
 import {randomUUID} from 'node:crypto';
 import {createServer} from 'node:http';
 
+const loopbackAddresses = new Map([
+    ['localhost', '127.0.0.1'],
+    ['127.0.0.1', '127.0.0.1'],
+    ['[::1]', '::1'],
+]);
+
 function json(response, status, body) {
     response.writeHead(status, {'Content-Type': 'application/json'});
     response.end(JSON.stringify(body));
 }
 
 export async function startGitHubProvider(on, apiBaseUrl, port) {
+    const hostname = new URL(apiBaseUrl).hostname;
+    const address = loopbackAddresses.get(hostname);
+    if (!address) {
+        throw new Error('The Cypress GitHub provider requires a loopback API hostname.');
+    }
+
     const callback = `${apiBaseUrl}${process.env.GITHUB_OAUTH_CALLBACK_PATH ?? '/login/oauth2/code/github'}`;
     const codes = new Map();
     const tokens = new Map();
@@ -75,7 +87,7 @@ export async function startGitHubProvider(on, apiBaseUrl, port) {
 
     await new Promise((resolve, reject) => {
         server.once('error', reject);
-        server.listen(port, '127.0.0.1', resolve);
+        server.listen(port, address, resolve);
     });
     server.unref();
 }

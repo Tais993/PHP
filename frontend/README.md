@@ -41,8 +41,10 @@ In IntelliJ, create a Gradle run configuration for `:web:e2eBootRun` in the
 and Cypress separately.
 
 Run Cypress against the E2E backend, not the regular `:web:bootRun` development
-backend. The E2E backend uses a local GitHub provider started by Cypress on port
-`9001`; the regular backend redirects to GitHub and cannot complete these OAuth
+backend. The E2E backend uses a local GitHub provider started by Cypress at
+`http://localhost:9001` by default. Use the same hostname for Vite and the
+backend so the browser sends the session cookie on the OAuth callback. The
+regular backend redirects to GitHub and cannot complete these OAuth
 scenarios without an interactive provider login. For the CI-style JAR setup,
 build it from `backend/` with
 `./gradlew :web:prepareE2eBackend`, then follow

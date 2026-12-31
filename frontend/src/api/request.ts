@@ -29,24 +29,24 @@ export async function request(
         return response;
     }
 
-    let message = response.status === 404 && options.notFoundMessage
-        ? options.notFoundMessage
-        : options.fallbackMessage;
-
-    let field: string | undefined;
-    if (options.parseProblemDetail && !(response.status === 404 && options.notFoundMessage)) {
-        const problem: unknown = await response.json().catch(() => null);
-        if (typeof problem === 'object' && problem !== null) {
-            if ('detail' in problem && typeof problem.detail === 'string' && problem.detail) {
-                message = problem.detail;
-            }
-            if ('field' in problem && typeof problem.field === 'string') {
-                field = problem.field;
-            }
-        }
+    if (response.status === 404 && options.notFoundMessage) {
+        throw new ApiResponseError(options.notFoundMessage, response.status);
     }
 
-    throw new ApiResponseError(message, response.status, field);
+    const problem = options.parseProblemDetail ? await readProblemDetail(response) : undefined;
+    throw new ApiResponseError(problem?.detail || options.fallbackMessage, response.status, problem?.field);
+}
+
+async function readProblemDetail(response: Response) {
+    const problem: unknown = await response.json().catch(() => null);
+    if (typeof problem !== 'object' || problem === null) {
+        return undefined;
+    }
+
+    return {
+        detail: 'detail' in problem && typeof problem.detail === 'string' ? problem.detail : undefined,
+        field: 'field' in problem && typeof problem.field === 'string' ? problem.field : undefined,
+    };
 }
 
 export function authenticatedRequest(
